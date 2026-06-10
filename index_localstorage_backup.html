@@ -1,0 +1,3887 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>面包食堂</title>
+    <style>
+        /* ============================================================
+           CSS 变量 & 全局样式 — 奶油黄+浅棕色温柔烘焙风格
+           ============================================================ */
+        :root {
+            --cream: #FFF8EC;           /* 奶油黄主背景 */
+            --warm-brown: #8B6914;      /* 深棕 — 标题、重要文字 */
+            --light-brown: #C9A96E;     /* 浅棕 — 边框、次要元素 */
+            --warm-yellow: #F5D78C;     /* 暖黄 — 按钮、高亮 */
+            --soft-yellow: #FFF3D6;     /* 柔和黄 — 卡片背景 */
+            --pale-yellow: #FFFBF2;     /* 极浅黄 — 输入框背景 */
+            --white: #FFFFFF;
+            --text-dark: #4A3728;       /* 深色文字 */
+            --text-light: #7B6B5A;      /* 浅色文字 */
+            --shadow-sm: 0 2px 8px rgba(139, 105, 20, 0.10);
+            --shadow-md: 0 4px 16px rgba(139, 105, 20, 0.15);
+            --shadow-lg: 0 8px 32px rgba(139, 105, 20, 0.18);
+            --radius-sm: 14px;          /* 大圆角 */
+            --radius-md: 18px;
+            --radius-lg: 24px;
+            --radius-xl: 32px;
+            --transition: 0.3s ease;
+        }
+
+        *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+        html { scroll-behavior: smooth; font-size: 16px; overflow-x: hidden; }
+
+        body {
+            font-family: "PingFang SC", "Microsoft YaHei", "Hiragino Sans GB", sans-serif;
+            background-color: var(--cream);
+            color: var(--text-dark);
+            line-height: 1.7;
+            min-height: 100vh;
+            overflow-x: hidden;
+            /* 多层纹理：细面粉点阵 + 柔和麦穗纹理 */
+            background-image:
+                radial-gradient(circle at 30% 40%, rgba(201,169,110,0.06) 0.8px, transparent 0.8px),
+                radial-gradient(circle at 70% 60%, rgba(139,105,20,0.04) 1px, transparent 1px),
+                radial-gradient(ellipse at 50% 0%, rgba(245,215,140,0.10) 0%, transparent 60%);
+            background-size: 20px 20px, 32px 32px, 100% 100%;
+        }
+
+        /* 面粉飘落动画容器 */
+        #flour-container {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none; z-index: 9999; overflow: hidden;
+        }
+        .flour-particle {
+            position: absolute; top: -10px;
+            background: rgba(245,235,210,0.85);
+            border-radius: 50%; pointer-events: none;
+            animation: flourFall linear infinite;
+        }
+        @keyframes flourFall {
+            0%   { transform: translateY(0) translateX(0) rotate(0deg); opacity: 0; }
+            5%   { opacity: 0.7; }
+            50%  { transform: translateY(50vh) translateX(30px) rotate(180deg); opacity: 0.6; }
+            90%  { opacity: 0.3; }
+            100% { transform: translateY(105vh) translateX(-20px) rotate(360deg); opacity: 0; }
+        }
+
+        /* ============================================================
+           登录遮罩层 — 覆盖全屏，未登录时显示
+           ============================================================ */
+        .login-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(180deg, #FFF8EC 0%, #FFF3D6 40%, #FEF0E0 100%);
+            z-index: 100000; display: flex; justify-content: center; align-items: center;
+            flex-direction: column; transition: opacity 0.5s ease, visibility 0.5s ease;
+        }
+        .login-overlay.hidden {
+            opacity: 0; visibility: hidden; pointer-events: none;
+        }
+        .login-bg-pattern {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none;
+            background-image:
+                radial-gradient(circle at 20% 30%, rgba(201,169,110,0.08) 1px, transparent 1px),
+                radial-gradient(circle at 80% 70%, rgba(139,105,20,0.05) 1.5px, transparent 1.5px);
+            background-size: 24px 24px, 36px 36px;
+        }
+        .login-box {
+            position: relative; z-index: 1; text-align: center;
+            background: var(--white); border-radius: var(--radius-xl);
+            padding: 44px 36px 36px; max-width: 400px; width: 90%;
+            box-shadow: var(--shadow-lg);
+            border: 1px solid rgba(201,169,110,0.2);
+            animation: loginFloatIn 0.7s ease-out;
+        }
+        @keyframes loginFloatIn {
+            0%   { transform: translateY(30px); opacity: 0; }
+            100% { transform: translateY(0); opacity: 1; }
+        }
+        .login-box .login-icon {
+            font-size: 56px; display: block; margin-bottom: 8px;
+            animation: headerBounce 2s ease-in-out infinite;
+        }
+        .login-box h1 {
+            font-size: 28px; color: var(--warm-brown); letter-spacing: 3px;
+            font-weight: 700; margin-bottom: 6px;
+        }
+        .login-box .login-subtitle {
+            font-size: 14px; color: var(--text-light); letter-spacing: 1px;
+            margin-bottom: 28px; font-style: italic;
+        }
+        .login-box .login-input-group {
+            margin-bottom: 16px; text-align: left;
+        }
+        .login-box .login-input-group label {
+            display: block; font-size: 13px; color: var(--text-light);
+            font-weight: 600; margin-bottom: 6px; letter-spacing: 1px;
+        }
+        .login-box .login-input-group input {
+            width: 100%; padding: 12px 16px;
+            border: 2px solid #E8DCC8; border-radius: var(--radius-sm);
+            font-size: 15px; color: var(--text-dark);
+            background: var(--pale-yellow); outline: none;
+            font-family: inherit; transition: border-color var(--transition), box-shadow var(--transition);
+        }
+        .login-box .login-input-group input:focus {
+            border-color: var(--light-brown);
+            box-shadow: 0 0 0 3px rgba(201,169,110,0.2);
+        }
+        .login-box .login-error {
+            color: #C06060; font-size: 13px; min-height: 20px; margin-bottom: 8px;
+            letter-spacing: 1px; transition: all var(--transition);
+        }
+        .login-box .btn-login {
+            width: 100%; padding: 14px; border: none;
+            border-radius: var(--radius-md); font-size: 16px; font-weight: 700;
+            cursor: pointer; letter-spacing: 3px;
+            background: var(--warm-yellow); color: var(--warm-brown);
+            box-shadow: var(--shadow-sm); transition: all var(--transition);
+            position: relative; overflow: visible;
+        }
+        .login-box .btn-login:hover {
+            background: #E8C56D; box-shadow: var(--shadow-md); transform: translateY(-2px);
+        }
+        .login-box .btn-login:hover::after {
+            content: "🍞"; position: absolute; font-size: 18px;
+            animation: breadFloatUp 0.8s ease-out forwards;
+        }
+        .login-box .login-hint {
+            margin-top: 16px; font-size: 12px; color: var(--text-light);
+            letter-spacing: 1px; opacity: 0.7;
+        }
+        /* 登录/注册切换链接 */
+        .login-box .login-toggle {
+            margin-top: 18px; font-size: 13px; color: var(--text-light); letter-spacing: 1px;
+        }
+        .login-box .login-toggle a {
+            color: var(--warm-brown); font-weight: 700; text-decoration: none;
+            cursor: pointer; transition: color var(--transition); margin-left: 2px;
+        }
+        .login-box .login-toggle a:hover { color: #D4A030; text-decoration: underline; }
+        /* 注册专属字段 — 默认隐藏，注册模式显示 */
+        .register-only { display: none; }
+        .login-box.register-mode .register-only { display: block; }
+
+        /* ============================================================
+           主容器
+           ============================================================ */
+        .main-wrapper {
+            transition: opacity 0.4s ease;
+        }
+        .main-wrapper.hidden {
+            display: none;
+        }
+        .main-container {
+            max-width: 960px; margin: 0 auto; padding: 20px 24px 60px;
+        }
+
+        /* 顶部区域 */
+        .header {
+            text-align: center; padding: 48px 20px 32px; position: relative;
+        }
+        .header-icon {
+            font-size: 48px; display: block; margin-bottom: 8px;
+            animation: headerBounce 2s ease-in-out infinite;
+        }
+        @keyframes headerBounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+        .header h1 {
+            font-size: clamp(28px, 5vw, 48px); color: var(--warm-brown);
+            letter-spacing: 4px; font-weight: 700; margin-bottom: 8px;
+        }
+        .header .tagline {
+            font-size: clamp(14px, 2.5vw, 18px); color: var(--text-light);
+            letter-spacing: 2px; font-style: italic;
+        }
+        .header::after {
+            content: ""; display: block; width: 80px; height: 3px;
+            background: linear-gradient(90deg, transparent, var(--light-brown), transparent);
+            margin: 20px auto 0; border-radius: 2px;
+        }
+
+        /* 退出登录按钮 */
+        .logout-area {
+            position: absolute; top: 16px; right: 20px; z-index: 10;
+        }
+        .btn-logout {
+            padding: 6px 16px; border: 1.5px solid #E8DCC8;
+            border-radius: 20px; background: rgba(255,255,255,0.7);
+            color: var(--text-light); cursor: pointer; font-size: 13px;
+            letter-spacing: 1px; transition: all var(--transition);
+            font-family: inherit;
+        }
+        .btn-logout:hover {
+            background: #F5E0E0; border-color: #D0A0A0; color: #8B3A3A;
+            transform: translateY(-1px);
+        }
+
+        /* 卡片 */
+        .card {
+            background: var(--white); border-radius: var(--radius-lg);
+            padding: 28px 24px; margin-bottom: 28px;
+            box-shadow: var(--shadow-sm);
+            border: 1px solid rgba(201,169,110,0.2);
+            transition: box-shadow var(--transition);
+        }
+        .card:hover { box-shadow: var(--shadow-md); }
+        .card h2 {
+            font-size: clamp(18px, 3vw, 22px); color: var(--warm-brown);
+            margin-bottom: 20px; padding-bottom: 12px;
+            border-bottom: 2px dashed var(--light-brown);
+            display: flex; align-items: center; gap: 10px;
+        }
+        .card h2 .section-icon { font-size: 24px; }
+
+        /* ============================================================
+           食材换算计算器
+           ============================================================ */
+        .calc-grid {
+            display: grid; grid-template-columns: 1fr 1fr; gap: 16px;
+        }
+        .calc-grid .full-width { grid-column: 1 / -1; }
+
+        .form-group { display: flex; flex-direction: column; gap: 4px; }
+        .form-group label {
+            font-size: 14px; color: var(--text-light); font-weight: 600;
+        }
+        .form-group .input-with-unit {
+            position: relative; display: flex; align-items: center;
+        }
+        .form-group .input-with-unit input {
+            flex: 1; padding: 10px 14px; padding-right: 40px;
+            border: 2px solid #E8DCC8; border-radius: var(--radius-sm);
+            font-size: 15px; color: var(--text-dark);
+            background: var(--pale-yellow); outline: none; width: 100%;
+            transition: border-color var(--transition), box-shadow var(--transition);
+        }
+        .form-group .input-with-unit input:focus {
+            border-color: var(--light-brown);
+            box-shadow: 0 0 0 3px rgba(201,169,110,0.2);
+        }
+        .form-group .input-with-unit .unit-label {
+            position: absolute; right: 14px;
+            font-size: 12px; color: var(--text-light); pointer-events: none;
+            font-weight: 600; background: var(--pale-yellow); padding-left: 4px;
+        }
+        .form-group input {
+            padding: 10px 14px; border: 2px solid #E8DCC8;
+            border-radius: var(--radius-sm); font-size: 15px;
+            color: var(--text-dark); background: var(--pale-yellow);
+            outline: none; width: 100%; transition: border-color var(--transition), box-shadow var(--transition);
+        }
+        .form-group input:focus {
+            border-color: var(--light-brown);
+            box-shadow: 0 0 0 3px rgba(201,169,110,0.2);
+        }
+
+        /* 按钮 */
+        .btn-group { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+        .btn {
+            padding: 12px 24px; border: none; border-radius: var(--radius-md);
+            font-size: 15px; font-weight: 600; cursor: pointer; letter-spacing: 1px;
+            transition: all var(--transition);
+            display: inline-flex; align-items: center; gap: 6px;
+            position: relative; overflow: visible;
+        }
+        /* 面包emoji悬停动画 */
+        .btn:hover::after {
+            content: "🍞"; position: absolute; font-size: 16px;
+            animation: breadFloatUp 0.7s ease-out forwards;
+            pointer-events: none;
+        }
+        @keyframes breadFloatUp {
+            0%   { opacity: 1; transform: translateY(0) scale(0.6); bottom: 50%; right: 10%; }
+            100% { opacity: 0; transform: translateY(-36px) scale(1.2); bottom: 100%; right: 10%; }
+        }
+        .btn-primary {
+            background: var(--warm-yellow); color: var(--warm-brown); box-shadow: var(--shadow-sm);
+        }
+        .btn-primary:hover {
+            background: #E8C56D; box-shadow: var(--shadow-md); transform: translateY(-2px);
+        }
+        .btn-primary:active { transform: translateY(0); box-shadow: var(--shadow-sm); }
+        .btn-secondary {
+            background: var(--white); color: var(--text-light); border: 2px solid #E8DCC8;
+        }
+        .btn-secondary:hover {
+            background: var(--soft-yellow); border-color: var(--light-brown);
+        }
+
+        /* 结果表格 */
+        .result-table-wrap { overflow-x: auto; margin-top: 16px; -webkit-overflow-scrolling: touch; }
+        .result-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+        .result-table th, .result-table td {
+            padding: 10px 12px; text-align: center; border-bottom: 1px solid #EDE4D0;
+        }
+        .result-table th {
+            background: var(--soft-yellow); color: var(--warm-brown);
+            font-weight: 700; white-space: nowrap;
+        }
+        .result-table td { color: var(--text-dark); }
+        .result-table .highlight-num {
+            font-weight: 700; color: var(--warm-brown); font-size: 16px;
+        }
+
+        /* 历史记录 */
+        .history-list {
+            list-style: none; max-height: 200px; overflow-y: auto; margin-top: 12px;
+        }
+        .history-list li {
+            padding: 8px 12px; background: var(--soft-yellow);
+            border-radius: var(--radius-sm); margin-bottom: 6px;
+            font-size: 13px; color: var(--text-light);
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .history-list li .delete-history {
+            cursor: pointer; color: #C9A96E; font-size: 16px;
+            transition: color var(--transition); background: none; border: none; padding: 0 4px;
+        }
+        .history-list li .delete-history:hover { color: #E06060; }
+
+        /* ============================================================
+           食谱卡片
+           ============================================================ */
+        .recipe-grid {
+            display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px;
+        }
+        .recipe-card {
+            background: linear-gradient(180deg, #FFF9ED 0%, #FFFFFF 100%);
+            border-radius: var(--radius-lg); padding: 24px 20px;
+            box-shadow: var(--shadow-sm);
+            border: 1px solid rgba(201,169,110,0.25);
+            text-align: center; position: relative; overflow: hidden;
+            transition: transform var(--transition), box-shadow var(--transition);
+        }
+        .recipe-card:hover { transform: translateY(-4px); box-shadow: var(--shadow-lg); }
+        .recipe-card .recipe-emoji { font-size: 42px; display: block; margin-bottom: 8px; }
+        .recipe-card h3 {
+            font-size: 20px; color: var(--warm-brown); margin-bottom: 14px; letter-spacing: 2px;
+        }
+        .recipe-card .recipe-detail {
+            text-align: left; font-size: 13px; color: var(--text-light); line-height: 2;
+        }
+        .recipe-card .recipe-detail span { font-weight: 700; color: var(--warm-brown); }
+        .recipe-tags {
+            display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; margin-top: 14px;
+        }
+        .recipe-tag {
+            background: var(--soft-yellow); color: var(--warm-brown);
+            padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: 600;
+        }
+        .recipe-card .recipe-actions {
+            position: absolute; top: 10px; right: 10px; display: flex; gap: 4px;
+            opacity: 0; transition: opacity var(--transition);
+        }
+        .recipe-card:hover .recipe-actions { opacity: 1; }
+        .recipe-card .btn-recipe-action {
+            width: 28px; height: 28px; border-radius: 50%; border: none;
+            cursor: pointer; font-size: 13px; display: flex; align-items: center;
+            justify-content: center; transition: all var(--transition);
+            background: rgba(255,255,255,0.85); color: var(--text-light);
+        }
+        .recipe-card .btn-recipe-action.btn-edit:hover { background: var(--warm-yellow); color: var(--warm-brown); }
+        .recipe-card .btn-recipe-action.btn-delete:hover { background: #F0C0C0; color: #A03030; }
+
+        .recipe-card.recipe-add-card {
+            border: 2px dashed var(--light-brown); background: rgba(255,249,237,0.5);
+            cursor: pointer; display: flex; flex-direction: column; align-items: center;
+            justify-content: center; min-height: 280px; transition: all var(--transition);
+        }
+        .recipe-card.recipe-add-card:hover {
+            background: rgba(255,243,214,0.7); border-color: var(--warm-brown);
+            transform: translateY(-4px); box-shadow: var(--shadow-md);
+        }
+        .recipe-card.recipe-add-card .add-icon { font-size: 48px; color: var(--light-brown); margin-bottom: 8px; }
+        .recipe-card.recipe-add-card .add-text {
+            font-size: 16px; color: var(--warm-brown); letter-spacing: 2px; font-weight: 600;
+        }
+        .recipe-card .preset-badge {
+            position: absolute; top: 10px; left: 10px; background: var(--warm-yellow);
+            color: var(--warm-brown); font-size: 10px; padding: 2px 10px;
+            border-radius: 10px; font-weight: 700; letter-spacing: 1px; opacity: 0.85;
+        }
+        .recipe-empty-hint { grid-column: 1 / -1; text-align: center; padding: 32px 16px; color: var(--text-light); font-size: 14px; }
+
+        /* ============================================================
+           计时器
+           ============================================================ */
+        .timer-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+        .timer-box {
+            background: var(--soft-yellow); border-radius: var(--radius-lg);
+            padding: 24px 16px; text-align: center; box-shadow: var(--shadow-sm);
+            border: 1px solid rgba(201,169,110,0.2); transition: box-shadow var(--transition);
+        }
+        .timer-box:hover { box-shadow: var(--shadow-md); }
+        .timer-box h3 {
+            font-size: 17px; color: var(--warm-brown); margin-bottom: 6px; letter-spacing: 1px;
+        }
+        /* 倒计时/秒表 模式切换 */
+        .timer-mode-btn {
+            display: inline-block; padding: 3px 14px; margin-bottom: 10px;
+            border: 1.5px solid var(--light-brown); border-radius: 16px;
+            background: rgba(255,255,255,0.7); color: var(--warm-brown);
+            font-size: 12px; font-weight: 600; cursor: pointer;
+            letter-spacing: 1px; transition: all var(--transition); font-family: inherit;
+        }
+        .timer-mode-btn:hover { background: var(--warm-yellow); }
+        .timer-mode-btn.stopwatch-mode { background: #E0ECF0; border-color: #8CB0C0; color: #3A6070; }
+        .timer-target-row { transition: all var(--transition); }
+        .timer-target-row.hidden-target { display: none; }
+        .timer-box .timer-emoji { font-size: 28px; display: block; margin-bottom: 4px; }
+        .timer-display {
+            font-size: clamp(28px, 4vw, 40px); font-weight: 700; color: var(--warm-brown);
+            font-family: "SF Mono", "Consolas", "Courier New", monospace; letter-spacing: 2px;
+            background: var(--white); border-radius: var(--radius-md); padding: 8px 12px;
+            margin: 10px 0; display: inline-block; min-width: 160px;
+        }
+        .timer-target {
+            display: flex; align-items: center; justify-content: center; gap: 6px;
+            margin-bottom: 10px; font-size: 13px; color: var(--text-light);
+        }
+        .timer-target input {
+            width: 52px; padding: 4px 8px; text-align: center;
+            border: 2px solid #E8DCC8; border-radius: 12px;
+            font-size: 13px; color: var(--text-dark); background: var(--white);
+            outline: none; font-family: inherit;
+            transition: border-color var(--transition);
+        }
+        .timer-target input:focus { border-color: var(--light-brown); }
+        .timer-btns { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+        .timer-btns .btn { padding: 8px 16px; font-size: 13px; letter-spacing: 1px; }
+        .btn-timer-start { background: #A8D5A2; color: #2D5A27; }
+        .btn-timer-start:hover { background: #8DC487; }
+        .btn-timer-pause { background: var(--warm-yellow); color: var(--warm-brown); }
+        .btn-timer-pause:hover { background: #E8C56D; }
+        .btn-timer-reset { background: #F0D0D0; color: #8B3A3A; }
+        .btn-timer-reset:hover { background: #E8B8B8; }
+        .timer-box.running .timer-display {
+            animation: pulse 1.5s ease-in-out infinite;
+        }
+        .timer-box.done .timer-display {
+            background: #FFF5E6; color: #D4880A; border: 2px solid var(--warm-yellow);
+        }
+        @keyframes pulse {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(139,105,20,0.3); }
+            50% { box-shadow: 0 0 0 8px rgba(139,105,20,0); }
+        }
+
+        /* 静音开关 */
+        .mute-toggle-area {
+            text-align: right; margin-bottom: 10px;
+        }
+        .btn-mute {
+            background: none; border: 1.5px solid #E8DCC8; border-radius: 20px;
+            padding: 5px 14px; font-size: 13px; cursor: pointer; color: var(--text-light);
+            letter-spacing: 1px; transition: all var(--transition); font-family: inherit;
+        }
+        .btn-mute:hover { background: var(--soft-yellow); }
+        .btn-mute.muted { background: #F5E0E0; border-color: #D0A0A0; color: #8B3A3A; }
+
+        /* 计时完成 Toast */
+        .timer-toast {
+            position: fixed; top: 30px; left: 50%; transform: translateX(-50%);
+            z-index: 100001; background: var(--white); border-radius: var(--radius-lg);
+            padding: 16px 32px; box-shadow: var(--shadow-lg);
+            border: 2px solid var(--warm-yellow); text-align: center;
+            font-size: 18px; font-weight: 700; color: var(--warm-brown);
+            letter-spacing: 2px; opacity: 0; pointer-events: none;
+            transition: opacity 0.4s ease, transform 0.4s ease;
+            animation: none;
+        }
+        .timer-toast.show {
+            opacity: 1; pointer-events: auto;
+            animation: toastBounceIn 0.5s ease-out, toastFadeOut 0.5s ease-out 3.5s forwards;
+        }
+        @keyframes toastBounceIn {
+            0%   { transform: translateX(-50%) translateY(-40px) scale(0.8); opacity: 0; }
+            60%  { transform: translateX(-50%) translateY(6px) scale(1.05); }
+            100% { transform: translateX(-50%) translateY(0) scale(1); opacity: 1; }
+        }
+        @keyframes toastFadeOut {
+            0%   { opacity: 1; }
+            100% { opacity: 0; transform: translateX(-50%) translateY(-20px); }
+        }
+
+        /* ============================================================
+           小贴士
+           ============================================================ */
+        .tips-list { list-style: none; display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+        .tips-list li {
+            background: var(--soft-yellow); border-radius: var(--radius-md);
+            padding: 14px 16px; font-size: 14px; color: var(--text-dark);
+            line-height: 1.7; border-left: 4px solid var(--light-brown);
+            transition: transform var(--transition);
+        }
+        .tips-list li:hover { transform: translateX(4px); }
+        .tips-list li .tip-num {
+            display: inline-block; width: 22px; height: 22px;
+            background: var(--warm-yellow); color: var(--warm-brown);
+            border-radius: 50%; text-align: center; line-height: 22px;
+            font-size: 12px; font-weight: 700; margin-right: 8px;
+        }
+
+        /* ============================================================
+           个人资料弹窗
+           ============================================================ */
+        .modal-overlay.profile-modal { z-index: 10002; }
+        .modal-box.profile-form-box {
+            max-width: 440px; text-align: left; padding: 28px 24px;
+        }
+        .modal-box.profile-form-box h3 {
+            text-align: center; color: var(--warm-brown); font-size: 20px;
+            margin-bottom: 16px; letter-spacing: 2px;
+        }
+        .modal-box.profile-form-box h4 {
+            font-size: 15px; color: var(--warm-brown); margin-bottom: 12px; text-align: center;
+        }
+        .modal-box.profile-form-box .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .modal-box.profile-form-box .form-group { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
+        .modal-box.profile-form-box .form-group label { font-size: 13px; color: var(--text-light); font-weight: 600; }
+        .modal-box.profile-form-box .form-group input {
+            padding: 10px 12px; border: 2px solid #E8DCC8; border-radius: var(--radius-sm);
+            font-size: 14px; color: var(--text-dark); background: var(--pale-yellow);
+            outline: none; font-family: inherit; transition: border-color var(--transition), box-shadow var(--transition);
+        }
+        .modal-box.profile-form-box .form-group input:focus {
+            border-color: var(--light-brown); box-shadow: 0 0 0 3px rgba(201,169,110,0.2);
+        }
+        .modal-box.profile-form-box .form-btns { display: flex; gap: 10px; justify-content: center; margin-top: 8px; }
+        .profile-error-text { color: #C06060; font-size: 13px; min-height: 20px; text-align: center; margin-bottom: 4px; }
+
+        /* ============================================================
+           互动彩蛋
+           ============================================================ */
+        .easter-egg-area { text-align: center; padding: 20px 0; }
+        #easter-egg-bread {
+            font-size: 64px; cursor: pointer; display: inline-block;
+            transition: transform 0.3s ease; user-select: none;
+            animation: breadBreathe 2.5s ease-in-out infinite;
+        }
+        #easter-egg-bread:hover { transform: scale(1.2); animation: none; }
+        @keyframes breadBreathe {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.08); }
+        }
+        .easter-hint { font-size: 13px; color: var(--text-light); margin-top: 6px; letter-spacing: 1px; }
+
+        /* 弹窗 */
+        .modal-overlay {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(74,55,40,0.5); z-index: 10000;
+            justify-content: center; align-items: center;
+        }
+        .modal-overlay.active { display: flex; }
+        .modal-box {
+            background: var(--white); border-radius: var(--radius-lg);
+            padding: 36px 28px; text-align: center; max-width: 380px; width: 90%;
+            box-shadow: var(--shadow-lg); animation: modalPopIn 0.4s ease-out;
+        }
+        @keyframes modalPopIn {
+            0% { transform: scale(0.8); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .modal-box .modal-emoji { font-size: 56px; display: block; margin-bottom: 12px; }
+        .modal-box .modal-text {
+            font-size: 16px; color: var(--warm-brown); line-height: 1.8;
+            margin-bottom: 20px; letter-spacing: 1px;
+        }
+        .modal-box .btn-close-modal {
+            padding: 10px 32px; background: var(--warm-yellow); color: var(--warm-brown);
+            border: none; border-radius: 24px; font-size: 14px; font-weight: 600;
+            cursor: pointer; letter-spacing: 1px; transition: all var(--transition);
+        }
+        .modal-box .btn-close-modal:hover { background: #E8C56D; }
+
+        /* 菜谱表单弹窗 */
+        .modal-overlay.recipe-modal { z-index: 10001; }
+        .modal-box.recipe-form-box {
+            max-width: 560px; max-height: 85vh; overflow-y: auto;
+            padding: 28px 24px; text-align: left;
+        }
+        .modal-box.recipe-form-box h3 {
+            text-align: center; color: var(--warm-brown); font-size: 20px;
+            margin-bottom: 20px; letter-spacing: 2px;
+        }
+        .modal-box.recipe-form-box .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .modal-box.recipe-form-box .form-group { display: flex; flex-direction: column; gap: 4px; margin-bottom: 14px; }
+        .modal-box.recipe-form-box .form-group label { font-size: 13px; color: var(--text-light); font-weight: 600; }
+        .modal-box.recipe-form-box .form-group input,
+        .modal-box.recipe-form-box .form-group textarea {
+            padding: 10px 12px; border: 2px solid #E8DCC8; border-radius: var(--radius-sm);
+            font-size: 14px; color: var(--text-dark); background: var(--pale-yellow);
+            outline: none; font-family: inherit;
+            transition: border-color var(--transition), box-shadow var(--transition);
+        }
+        .modal-box.recipe-form-box .form-group input:focus,
+        .modal-box.recipe-form-box .form-group textarea:focus {
+            border-color: var(--light-brown); box-shadow: 0 0 0 3px rgba(201,169,110,0.2);
+        }
+        .modal-box.recipe-form-box .form-group textarea { resize: vertical; min-height: 60px; }
+        .modal-box.recipe-form-box .form-btns { display: flex; gap: 10px; justify-content: center; margin-top: 8px; }
+
+        /* 重置按钮 */
+        .reset-area { position: fixed; bottom: 20px; right: 20px; z-index: 100; }
+        #btn-reset-all {
+            width: 36px; height: 36px; border-radius: 50%;
+            background: rgba(200,180,150,0.4); color: rgba(139,105,20,0.5);
+            border: 1px dashed rgba(139,105,20,0.3); cursor: pointer;
+            font-size: 12px; transition: all var(--transition);
+            display: flex; align-items: center; justify-content: center;
+        }
+        #btn-reset-all:hover { background: rgba(220,120,120,0.6); color: #FFF; border-color: transparent; }
+
+        /* 页脚 */
+        .footer {
+            text-align: center; padding: 24px 20px; font-size: 13px;
+            color: var(--text-light); letter-spacing: 2px; line-height: 1.8;
+            border-top: 1px dashed rgba(201,169,110,0.3); margin-top: 20px;
+        }
+        .footer .footer-heart { color: #E8A0A0; }
+
+        /* ============================================================
+           AI 面包配方搜索
+           ============================================================ */
+        .search-section { position: relative; }
+        .search-box {
+            display: flex; gap: 12px; align-items: center;
+            background: var(--white); border-radius: var(--radius-lg);
+            padding: 6px 6px 6px 20px; box-shadow: var(--shadow-md);
+            border: 2px solid rgba(201,169,110,0.3);
+            transition: box-shadow var(--transition), border-color var(--transition);
+        }
+        .search-box:focus-within {
+            border-color: var(--light-brown);
+            box-shadow: var(--shadow-lg);
+        }
+        .search-box .search-icon { font-size: 22px; flex-shrink: 0; }
+        .search-box input {
+            flex: 1; border: none; outline: none; font-size: 16px;
+            color: var(--text-dark); background: transparent;
+            font-family: inherit; letter-spacing: 1px;
+            padding: 10px 0; min-width: 0;
+        }
+        .search-box input::placeholder {
+            color: #C9B896; letter-spacing: 1px; font-style: italic;
+        }
+        .search-box .btn-search {
+            padding: 10px 24px; border: none;
+            border-radius: var(--radius-md); font-size: 15px;
+            font-weight: 700; cursor: pointer; letter-spacing: 2px;
+            background: var(--warm-yellow); color: var(--warm-brown);
+            box-shadow: var(--shadow-sm); transition: all var(--transition);
+            white-space: nowrap; flex-shrink: 0; position: relative; overflow: visible;
+        }
+        .search-box .btn-search:hover {
+            background: #E8C56D; box-shadow: var(--shadow-md); transform: translateY(-1px);
+        }
+        .search-box .btn-search:hover::after {
+            content: "🥖"; position: absolute; font-size: 16px;
+            animation: breadFloatUp 0.7s ease-out forwards; pointer-events: none;
+        }
+        .search-quick-tags {
+            display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px;
+        }
+        .search-quick-tag {
+            padding: 5px 14px; border-radius: 20px; font-size: 13px;
+            font-weight: 600; letter-spacing: 1px; cursor: pointer;
+            background: var(--soft-yellow); color: var(--warm-brown);
+            border: 1px solid rgba(201,169,110,0.3);
+            transition: all var(--transition); font-family: inherit;
+        }
+        .search-quick-tag:hover {
+            background: var(--warm-yellow); border-color: var(--light-brown);
+            transform: translateY(-1px);
+        }
+        .search-quick-tag.active {
+            background: var(--warm-yellow); border-color: var(--warm-brown);
+            box-shadow: var(--shadow-sm);
+        }
+        /* 搜索结果容器 */
+        .search-results-area { margin-top: 20px; }
+        .search-result-card {
+            background: linear-gradient(180deg, #FFF9ED 0%, #FFFFFF 100%);
+            border-radius: var(--radius-lg); padding: 28px 24px;
+            margin-bottom: 20px; box-shadow: var(--shadow-sm);
+            border: 1px solid rgba(201,169,110,0.25);
+            animation: searchResultIn 0.4s ease-out;
+        }
+        @keyframes searchResultIn {
+            0%   { opacity: 0; transform: translateY(16px); }
+            100% { opacity: 1; transform: translateY(0); }
+        }
+        .search-result-card .result-header {
+            display: flex; align-items: center; gap: 12px;
+            margin-bottom: 20px; padding-bottom: 14px;
+            border-bottom: 2px dashed var(--light-brown);
+        }
+        .search-result-card .result-header .result-emoji {
+            font-size: 42px; flex-shrink: 0;
+        }
+        .search-result-card .result-header .result-name {
+            font-size: 24px; color: var(--warm-brown);
+            font-weight: 700; letter-spacing: 2px;
+        }
+        .search-result-card .result-header .result-category {
+            font-size: 12px; color: var(--text-light);
+            background: var(--soft-yellow); padding: 2px 12px;
+            border-radius: 14px; letter-spacing: 1px;
+        }
+        .search-result-card .result-header .result-ai-badge {
+            font-size: 10px; color: #6B5CE0;
+            background: #EDEAFF; padding: 2px 10px;
+            border-radius: 14px; letter-spacing: 1px; font-weight: 700;
+            animation: searchResultIn 0.6s ease-out;
+        }
+        .search-result-card .result-section {
+            margin-bottom: 18px;
+        }
+        .search-result-card .result-section h4 {
+            font-size: 16px; color: var(--warm-brown); margin-bottom: 10px;
+            letter-spacing: 1px; display: flex; align-items: center; gap: 6px;
+        }
+        .search-result-card .result-section h4 .section-dot {
+            display: inline-block; width: 8px; height: 8px;
+            border-radius: 50%; background: var(--light-brown); flex-shrink: 0;
+        }
+        /* 食材网格 */
+        .ingredient-grid {
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 8px;
+        }
+        .ingredient-item {
+            display: flex; justify-content: space-between; align-items: center;
+            background: var(--soft-yellow); border-radius: var(--radius-sm);
+            padding: 8px 14px; font-size: 14px; gap: 8px;
+        }
+        .ingredient-item .ing-name { color: var(--text-dark); font-weight: 500; }
+        .ingredient-item .ing-amount {
+            color: var(--warm-brown); font-weight: 700; white-space: nowrap;
+            font-size: 15px;
+        }
+        /* 步骤列表 */
+        .step-list { list-style: none; }
+        .step-list li {
+            display: flex; gap: 12px; padding: 10px 0;
+            border-bottom: 1px dashed rgba(201,169,110,0.2);
+            font-size: 14px; color: var(--text-dark); line-height: 1.8;
+            align-items: flex-start;
+        }
+        .step-list li:last-child { border-bottom: none; }
+        .step-list li .step-num {
+            flex-shrink: 0; width: 28px; height: 28px;
+            background: var(--warm-yellow); color: var(--warm-brown);
+            border-radius: 50%; text-align: center; line-height: 28px;
+            font-size: 13px; font-weight: 700;
+        }
+        .step-list li .step-text { flex: 1; }
+        /* 烘焙参数卡片 */
+        .bake-params {
+            display: flex; gap: 16px; flex-wrap: wrap;
+        }
+        .bake-param-card {
+            flex: 1; min-width: 140px; text-align: center;
+            background: var(--soft-yellow); border-radius: var(--radius-md);
+            padding: 16px 14px;
+        }
+        .bake-param-card .param-icon { font-size: 24px; display: block; margin-bottom: 4px; }
+        .bake-param-card .param-label {
+            font-size: 12px; color: var(--text-light); letter-spacing: 1px; margin-bottom: 4px;
+        }
+        .bake-param-card .param-value {
+            font-size: 18px; font-weight: 700; color: var(--warm-brown);
+        }
+        /* 无结果提示 */
+        .search-no-result {
+            text-align: center; padding: 40px 20px; color: var(--text-light);
+        }
+        .search-no-result .no-result-emoji { font-size: 48px; display: block; margin-bottom: 12px; }
+        .search-no-result .no-result-text { font-size: 15px; letter-spacing: 1px; line-height: 1.8; }
+        .search-no-result .no-result-hint { font-size: 13px; color: #C9A96E; margin-top: 8px; }
+        /* 搜索初始状态提示 */
+        .search-initial-hint {
+            text-align: center; padding: 32px 20px; color: var(--text-light);
+        }
+        .search-initial-hint .hint-emoji { font-size: 42px; display: block; margin-bottom: 10px; }
+        .search-initial-hint .hint-text { font-size: 14px; letter-spacing: 1px; line-height: 2; }
+        /* 搜索结果统计条 */
+        .search-stats {
+            font-size: 13px; color: var(--text-light); text-align: center;
+            margin-bottom: 14px; letter-spacing: 1px;
+        }
+        .search-stats strong { color: var(--warm-brown); }
+        /* 收藏到我的食谱按钮 */
+        .search-result-card .btn-save-recipe-wrap {
+            text-align: center; margin-top: 20px; padding-top: 16px;
+            border-top: 1px dashed rgba(201,169,110,0.3);
+        }
+        .btn-save-recipe {
+            padding: 10px 28px; border: none; border-radius: var(--radius-md);
+            font-size: 14px; font-weight: 700; cursor: pointer; letter-spacing: 2px;
+            background: var(--warm-yellow); color: var(--warm-brown);
+            box-shadow: var(--shadow-sm); transition: all var(--transition);
+            font-family: inherit; position: relative; overflow: visible;
+        }
+        .btn-save-recipe:hover {
+            background: #E8C56D; box-shadow: var(--shadow-md); transform: translateY(-2px);
+        }
+        .btn-save-recipe:hover::after {
+            content: "💛"; position: absolute; font-size: 14px;
+            animation: breadFloatUp 0.7s ease-out forwards; pointer-events: none;
+        }
+        .btn-save-recipe.saved {
+            background: #C8E6C9; color: #2E5A30; cursor: default; pointer-events: none;
+        }
+        .btn-save-recipe.already-exists {
+            background: #E8E0D0; color: #8B7B6A; cursor: default; pointer-events: none;
+        }
+        /* 取消收藏按钮 */
+        .btn-remove-favorite {
+            padding: 10px 28px; border: none; border-radius: var(--radius-md);
+            font-size: 14px; font-weight: 700; cursor: pointer; letter-spacing: 2px;
+            background: #F0D0D0; color: #8B3A3A;
+            box-shadow: var(--shadow-sm); transition: all var(--transition);
+            font-family: inherit; position: relative; overflow: visible;
+        }
+        .btn-remove-favorite:hover {
+            background: #E8B8B8; box-shadow: var(--shadow-md); transform: translateY(-2px);
+        }
+        /* 应用到计算器按钮 */
+        .btn-apply-calculator {
+            padding: 10px 28px; border: none; border-radius: var(--radius-md);
+            font-size: 14px; font-weight: 700; cursor: pointer; letter-spacing: 2px;
+            background: #C8E0D0; color: #2E5A30;
+            box-shadow: var(--shadow-sm); transition: all var(--transition);
+            font-family: inherit; position: relative; overflow: visible;
+        }
+        .btn-apply-calculator:hover {
+            background: #A8D0B0; box-shadow: var(--shadow-md); transform: translateY(-2px);
+        }
+        .btn-apply-calculator.applied {
+            background: #B8D8C0; color: #3A6A40; pointer-events: none;
+        }
+        /* 恢复默认食材按钮 */
+        .btn-restore-defaults {
+            padding: 4px 14px; border: 1px dashed var(--light-brown);
+            border-radius: 16px; background: transparent;
+            color: var(--text-light); cursor: pointer;
+            font-size: 12px; letter-spacing: 1px;
+            transition: all var(--transition); font-family: inherit;
+        }
+        .btn-restore-defaults:hover {
+            background: var(--soft-yellow); border-color: var(--warm-brown);
+            color: var(--warm-brown);
+        }
+
+        /* ============================================================
+           面包作品展 — 照片上传与展示
+           ============================================================ */
+        .photo-upload-btns {
+            display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 24px;
+            justify-content: center;
+        }
+        .photo-upload-btns .btn {
+            padding: 12px 28px; font-size: 15px; border-radius: var(--radius-md);
+        }
+        .photo-grid {
+            display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px;
+        }
+        .photo-card {
+            background: var(--white); border-radius: var(--radius-lg);
+            overflow: hidden; box-shadow: var(--shadow-sm);
+            border: 1px solid rgba(201,169,110,0.2);
+            transition: transform var(--transition), box-shadow var(--transition);
+            cursor: pointer; position: relative;
+        }
+        .photo-card:hover {
+            transform: translateY(-4px); box-shadow: var(--shadow-lg);
+        }
+        .photo-card .photo-img-wrap {
+            width: 100%; aspect-ratio: 1 / 1; overflow: hidden;
+            background: var(--soft-yellow); display: flex;
+            align-items: center; justify-content: center;
+        }
+        .photo-card .photo-img-wrap img {
+            width: 100%; height: 100%; object-fit: cover;
+            transition: transform 0.4s ease;
+        }
+        .photo-card:hover .photo-img-wrap img {
+            transform: scale(1.05);
+        }
+        .photo-card .photo-info {
+            padding: 10px 14px; display: flex;
+            justify-content: space-between; align-items: center;
+            font-size: 12px; color: var(--text-light);
+        }
+        .photo-card .photo-info .photo-date {
+            letter-spacing: 1px; overflow: hidden; text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .photo-card .btn-photo-delete {
+            width: 26px; height: 26px; border-radius: 50%;
+            border: none; cursor: pointer; font-size: 12px;
+            background: rgba(240,200,200,0.6); color: #8B3A3A;
+            transition: all var(--transition); display: flex;
+            align-items: center; justify-content: center;
+            flex-shrink: 0;
+        }
+        .photo-card .btn-photo-delete:hover {
+            background: #E8A0A0; color: #FFF;
+        }
+        .photo-empty {
+            grid-column: 1 / -1; text-align: center; padding: 40px 16px;
+            color: var(--text-light);
+        }
+        .photo-empty .empty-icon { font-size: 48px; display: block; margin-bottom: 12px; }
+        .photo-empty .empty-text { font-size: 14px; letter-spacing: 1px; line-height: 1.8; }
+
+        /* 照片灯箱 */
+        .photo-lightbox {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.88); z-index: 100003;
+            justify-content: center; align-items: center;
+            cursor: pointer;
+        }
+        .photo-lightbox.active { display: flex; }
+        .photo-lightbox img {
+            max-width: 92vw; max-height: 92vh; border-radius: var(--radius-md);
+            box-shadow: 0 8px 48px rgba(0,0,0,0.5); object-fit: contain;
+            animation: lightboxIn 0.3s ease-out;
+        }
+        @keyframes lightboxIn {
+            0% { transform: scale(0.9); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .photo-lightbox .lightbox-close {
+            position: absolute; top: 20px; right: 28px;
+            font-size: 36px; color: rgba(255,255,255,0.8); cursor: pointer;
+            transition: color 0.2s; z-index: 1; line-height: 1;
+            background: none; border: none; font-family: inherit;
+        }
+        .photo-lightbox .lightbox-close:hover { color: #FFF; }
+
+        /* 照片详情编辑弹窗 */
+        .photo-detail-overlay {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(74,55,40,0.55); z-index: 100004;
+            justify-content: center; align-items: center;
+        }
+        .photo-detail-overlay.active { display: flex; }
+        .photo-detail-box {
+            background: var(--white); border-radius: var(--radius-lg);
+            padding: 28px 24px; max-width: 480px; width: 92%;
+            max-height: 90vh; overflow-y: auto;
+            box-shadow: var(--shadow-lg); animation: modalPopIn 0.4s ease-out;
+            text-align: left;
+        }
+        .photo-detail-box h3 {
+            text-align: center; color: var(--warm-brown); font-size: 20px;
+            margin-bottom: 20px; letter-spacing: 2px;
+        }
+        .photo-detail-box .detail-preview {
+            width: 100%; border-radius: var(--radius-md); margin-bottom: 20px;
+            max-height: 220px; object-fit: cover; display: block;
+            background: var(--soft-yellow);
+        }
+        .photo-detail-box .form-group { display: flex; flex-direction: column; gap: 4px; margin-bottom: 14px; }
+        .photo-detail-box .form-group label {
+            font-size: 13px; color: var(--text-light); font-weight: 600;
+        }
+        .photo-detail-box .form-group input,
+        .photo-detail-box .form-group textarea {
+            padding: 10px 12px; border: 2px solid #E8DCC8; border-radius: var(--radius-sm);
+            font-size: 14px; color: var(--text-dark); background: var(--pale-yellow);
+            outline: none; font-family: inherit;
+            transition: border-color var(--transition), box-shadow var(--transition);
+        }
+        .photo-detail-box .form-group input:focus,
+        .photo-detail-box .form-group textarea:focus {
+            border-color: var(--light-brown); box-shadow: 0 0 0 3px rgba(201,169,110,0.2);
+        }
+        .photo-detail-box .form-group textarea { resize: vertical; min-height: 72px; }
+        /* 天气快速选择 */
+        .weather-quick-select {
+            display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px;
+        }
+        .weather-tag {
+            padding: 6px 14px; border-radius: 20px; font-size: 14px;
+            cursor: pointer; letter-spacing: 1px; font-family: inherit;
+            background: var(--soft-yellow); color: var(--warm-brown);
+            border: 1.5px solid rgba(201,169,110,0.3);
+            transition: all var(--transition);
+        }
+        .weather-tag:hover { background: var(--warm-yellow); border-color: var(--light-brown); }
+        .weather-tag.selected {
+            background: var(--warm-yellow); border-color: var(--warm-brown);
+            box-shadow: var(--shadow-sm);
+        }
+        .photo-detail-box .form-btns { display: flex; gap: 10px; justify-content: center; margin-top: 8px; }
+        /* 照片卡片信息增强 */
+        .photo-card .photo-detail-text {
+            padding: 6px 14px 10px;
+            font-size: 12px; color: var(--text-light); line-height: 1.6;
+        }
+        .photo-card .photo-detail-text .detail-row {
+            display: flex; align-items: center; gap: 6px; margin-bottom: 2px;
+        }
+        .photo-card .photo-detail-text .detail-thoughts {
+            margin-top: 4px; color: var(--text-dark); font-size: 13px;
+            display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+            overflow: hidden; line-height: 1.5;
+        }
+        .photo-card .photo-actions-row {
+            display: flex; justify-content: flex-end; gap: 6px;
+            padding: 0 10px 10px;
+        }
+        .photo-card .btn-photo-edit {
+            width: 26px; height: 26px; border-radius: 50%;
+            border: none; cursor: pointer; font-size: 12px;
+            background: rgba(201,169,110,0.3); color: var(--warm-brown);
+            transition: all var(--transition); display: flex;
+            align-items: center; justify-content: center;
+        }
+        .photo-card .btn-photo-edit:hover { background: var(--warm-yellow); }
+
+        /* ============================================================
+           响应式 - 平板 (≤768px)
+           ============================================================ */
+        @media (max-width: 768px) {
+            .calc-grid { grid-template-columns: 1fr; }
+            .recipe-grid { grid-template-columns: 1fr; gap: 16px; }
+            .timer-grid { grid-template-columns: 1fr; gap: 16px; }
+            .tips-list { grid-template-columns: 1fr; }
+            .card { padding: 20px 16px; }
+            .btn-group { flex-direction: column; align-items: stretch; }
+            .btn-group .btn { justify-content: center; }
+            .modal-box.recipe-form-box .form-row { grid-template-columns: 1fr; }
+            .modal-box.recipe-form-box { max-width: 95vw; padding: 20px 16px; }
+            .logout-area { position: static; text-align: right; margin-bottom: 8px; padding: 0 8px; }
+            .header { padding-top: 24px; }
+            .login-box { padding: 32px 24px 28px; }
+            .timer-toast { width: 85%; font-size: 16px; padding: 14px 20px; }
+            .search-box { flex-wrap: wrap; padding: 10px; }
+            .search-box input { font-size: 15px; padding: 8px 0; }
+            .search-box .btn-search { width: 100%; text-align: center; justify-content: center; }
+            .search-result-card .result-header { flex-wrap: wrap; }
+            .ingredient-grid { grid-template-columns: 1fr 1fr; }
+            .bake-params { flex-direction: column; }
+            .photo-grid { grid-template-columns: repeat(2, 1fr); gap: 12px; }
+        }
+
+        /* 响应式 - 手机端 (≤480px) */
+        @media (max-width: 480px) {
+            .header { padding: 24px 12px 16px; }
+            .header h1 { font-size: 24px; letter-spacing: 2px; }
+            .card { padding: 14px 10px; margin-bottom: 14px; }
+            .timer-display { font-size: 22px; min-width: 130px; padding: 6px 10px; }
+            .recipe-card { padding: 16px 12px; }
+            .btn { padding: 10px 18px; font-size: 14px; }
+            .login-box { padding: 28px 16px 24px; }
+            .login-box h1 { font-size: 24px; }
+            .result-table { font-size: 12px; }
+            .result-table th, .result-table td { padding: 8px 6px; }
+            .search-box { padding: 8px; }
+            .search-box input { font-size: 14px; }
+            .search-box .btn-search { padding: 8px 16px; font-size: 14px; }
+            .search-result-card { padding: 18px 14px; }
+            .search-result-card .result-header .result-emoji { font-size: 32px; }
+            .search-result-card .result-header .result-name { font-size: 20px; }
+            .ingredient-grid { grid-template-columns: 1fr; }
+            .search-quick-tags { gap: 6px; }
+            .search-quick-tag { padding: 4px 10px; font-size: 12px; }
+            .photo-grid { grid-template-columns: 1fr; gap: 10px; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 面粉飘落动画 -->
+    <div id="flour-container" aria-hidden="true"></div>
+
+    <!-- ============================================================
+         登录遮罩层
+         ============================================================ -->
+    <div class="login-overlay" id="loginOverlay">
+        <div class="login-bg-pattern"></div>
+        <div class="login-box">
+            <span class="login-icon">🍞</span>
+            <h1>面包食堂</h1>
+            <p class="login-subtitle">揉进烟火温柔，烤出满屋香甜</p>
+            <!-- 注册模式专属字段（默认隐藏） -->
+            <div class="register-only" id="registerOnlyFields">
+                <div class="login-input-group">
+                    <label for="regNickname">💛 昵称</label>
+                    <input type="text" id="regNickname" placeholder="你的昵称" maxlength="20" autocomplete="off">
+                </div>
+            </div>
+            <div class="login-input-group">
+                <label for="loginUsername">👤 账号</label>
+                <input type="text" id="loginUsername" placeholder="请输入账号" maxlength="30" autocomplete="off">
+            </div>
+            <div class="login-input-group">
+                <label for="loginPassword">🔒 密码</label>
+                <input type="password" id="loginPassword" placeholder="请输入密码" maxlength="30" autocomplete="off">
+            </div>
+            <!-- 注册模式确认密码（默认隐藏） -->
+            <div class="register-only" id="registerConfirmField">
+                <div class="login-input-group">
+                    <label for="loginConfirmPassword">🔒 确认密码</label>
+                    <input type="password" id="loginConfirmPassword" placeholder="请再次输入密码" maxlength="30" autocomplete="off">
+                </div>
+            </div>
+            <p class="login-error" id="loginError"></p>
+            <button class="btn-login" id="btnLogin">✨ 进入我的面包食堂</button>
+            <p class="login-hint" id="loginHint">🔐 专属私人空间 · 只有你能访问</p>
+            <p class="login-toggle">
+                <span id="toggleLabel">没有账号？</span><a href="javascript:void(0)" id="btnToggleRegister">立即注册</a>
+            </p>
+        </div>
+    </div>
+
+    <!-- ============================================================
+         主内容包裹层（登录后可见）
+         ============================================================ -->
+    <div class="main-wrapper hidden" id="mainWrapper">
+
+        <div class="main-container">
+
+            <!-- 顶部 -->
+            <header class="header">
+                <div class="logout-area">
+                    <button class="btn-logout" id="btnProfile" title="个人资料">👤 资料</button>
+                    <button class="btn-logout" id="btnLogout" title="退出登录">🚪 退出</button>
+                </div>
+                <span class="header-icon">🥖</span>
+                <h1>面包食堂</h1>
+                <p class="tagline">揉进烟火温柔，烤出满屋香甜</p>
+            </header>
+
+            <!-- AI面包配方搜索 -->
+            <section class="card search-section" id="search-section">
+                <h2><span class="section-icon">🔍</span>AI 面包配方搜索</h2>
+                <div class="search-box">
+                    <span class="search-icon">🥖</span>
+                    <input type="text" id="searchInput" placeholder="输入面包名称搜索配方，如：吐司、贝果、牛角包…" maxlength="50" autocomplete="off">
+                    <button class="btn-search" id="btnSearch">🔍 搜索</button>
+                </div>
+                <div class="search-quick-tags" id="searchQuickTags">
+                    <span class="search-quick-tag" data-keyword="吐司">🍞 吐司</span>
+                    <span class="search-quick-tag" data-keyword="牛角包">🥐 牛角包</span>
+                    <span class="search-quick-tag" data-keyword="软欧包">🥖 软欧包</span>
+                    <span class="search-quick-tag" data-keyword="甜甜圈">🍩 甜甜圈</span>
+                    <span class="search-quick-tag" data-keyword="餐包">🥯 餐包</span>
+                    <span class="search-quick-tag" data-keyword="贝果">🥯 贝果</span>
+                    <span class="search-quick-tag" data-keyword="肉桂卷">🫚 肉桂卷</span>
+                    <span class="search-quick-tag" data-keyword="菠萝包">🍍 菠萝包</span>
+                </div>
+                <div class="search-results-area" id="searchResultsArea">
+                    <div class="search-initial-hint" id="searchInitialHint">
+                        <span class="hint-emoji">📖</span>
+                        <p class="hint-text">
+                            输入面包名称或点击上方标签<br>
+                            即可查看完整配方、食材克重与详细步骤
+                        </p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 食材用量换算计算器 -->
+            <section class="card" id="calculator-section">
+                <h2><span class="section-icon">⚖️</span>食材用量换算计算器</h2>
+                <div class="calc-grid">
+                    <div class="form-group">
+                        <label for="originalServings">🍞 原配方份数</label>
+                        <div class="input-with-unit">
+                            <input type="number" id="originalServings" value="1" min="0.1" step="0.5" placeholder="例如：1">
+                            <span class="unit-label">份</span>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="targetServings">🎯 目标制作份数</label>
+                        <div class="input-with-unit">
+                            <input type="number" id="targetServings" value="2" min="0.1" step="0.5" placeholder="例如：2">
+                            <span class="unit-label">份</span>
+                        </div>
+                    </div>
+                </div>
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;">
+                    <span style="font-size:13px;color:var(--text-light);font-weight:600;">🧾 食材列表</span>
+                    <button class="btn-restore-defaults" id="btnRestoreDefaults" title="恢复为默认的6种基础食材">↺ 恢复默认食材</button>
+                </div>
+                <div class="calc-grid" id="ingredientFieldsContainer" style="margin-top:8px;">
+                    <!-- 动态生成食材字段 -->
+                </div>
+                <div class="btn-group" style="margin-top:18px;">
+                    <button class="btn btn-primary" id="btnCalculate" title="根据份数比例自动换算所有食材克重">🔢 计算换算</button>
+                    <button class="btn btn-secondary" id="btnClearCalculator" title="清空所有输入框与计算结果">🧹 一键清空</button>
+                </div>
+                <div class="result-table-wrap" id="resultTableWrap" style="display:none; margin-top:18px;">
+                    <table class="result-table">
+                        <thead>
+                            <tr>
+                                <th>食材</th>
+                                <th>原始克重 (g)</th>
+                                <th>换算后克重 (g)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="resultTableBody"></tbody>
+                    </table>
+                </div>
+                <div style="margin-top:16px;">
+                    <h3 style="font-size:15px; color:var(--warm-brown); margin-bottom:8px;">📋 计算历史记录</h3>
+                    <ul class="history-list" id="historyList">
+                        <li style="color:var(--text-light);">暂无历史记录</li>
+                    </ul>
+                </div>
+            </section>
+
+            <!-- 多组独立烘焙计时器 -->
+            <section class="card" id="timer-section">
+                <h2><span class="section-icon">⏱️</span>多组独立烘焙计时器</h2>
+                <div class="mute-toggle-area">
+                    <button class="btn-mute" id="btnMute" title="静音/开启提示音">🔊 提示音已开启</button>
+                </div>
+                <div class="timer-grid">
+                    <!-- 计时器1 -->
+                    <div class="timer-box" id="timerBox1">
+                        <span class="timer-emoji">🫧</span>
+                        <h3>一发发酵（基础发酵）</h3>
+                        <button class="timer-mode-btn" data-timer="1" data-mode-action="toggle">⏳ 倒计时</button>
+                        <div class="timer-target-row" id="timerTargetRow1">
+                            <div class="timer-target">
+                                <label>⏰ 目标时长:</label>
+                                <input type="number" class="timer-target-input" data-timer="1" value="60" min="1" max="600" step="1">
+                                <span>分钟</span>
+                            </div>
+                        </div>
+                        <div class="timer-display" id="timerDisplay1">01:00:00</div>
+                        <div class="timer-btns">
+                            <button class="btn btn-timer-start" data-timer="1" data-action="start">▶ 开始</button>
+                            <button class="btn btn-timer-pause" data-timer="1" data-action="pause" disabled>⏸ 暂停</button>
+                            <button class="btn btn-timer-reset" data-timer="1" data-action="reset">↺ 重置</button>
+                        </div>
+                    </div>
+                    <!-- 计时器2 -->
+                    <div class="timer-box" id="timerBox2">
+                        <span class="timer-emoji">🍞</span>
+                        <h3>二发发酵（最终发酵）</h3>
+                        <button class="timer-mode-btn" data-timer="2" data-mode-action="toggle">⏳ 倒计时</button>
+                        <div class="timer-target-row" id="timerTargetRow2">
+                            <div class="timer-target">
+                                <label>⏰ 目标时长:</label>
+                                <input type="number" class="timer-target-input" data-timer="2" value="40" min="1" max="600" step="1">
+                                <span>分钟</span>
+                            </div>
+                        </div>
+                        <div class="timer-display" id="timerDisplay2">00:40:00</div>
+                        <div class="timer-btns">
+                            <button class="btn btn-timer-start" data-timer="2" data-action="start">▶ 开始</button>
+                            <button class="btn btn-timer-pause" data-timer="2" data-action="pause" disabled>⏸ 暂停</button>
+                            <button class="btn btn-timer-reset" data-timer="2" data-action="reset">↺ 重置</button>
+                        </div>
+                    </div>
+                    <!-- 计时器3 -->
+                    <div class="timer-box" id="timerBox3">
+                        <span class="timer-emoji">🔥</span>
+                        <h3>烘烤计时</h3>
+                        <button class="timer-mode-btn" data-timer="3" data-mode-action="toggle">⏳ 倒计时</button>
+                        <div class="timer-target-row" id="timerTargetRow3">
+                            <div class="timer-target">
+                                <label>⏰ 目标时长:</label>
+                                <input type="number" class="timer-target-input" data-timer="3" value="35" min="1" max="600" step="1">
+                                <span>分钟</span>
+                            </div>
+                        </div>
+                        <div class="timer-display" id="timerDisplay3">00:35:00</div>
+                        <div class="timer-btns">
+                            <button class="btn btn-timer-start" data-timer="3" data-action="start">▶ 开始</button>
+                            <button class="btn btn-timer-pause" data-timer="3" data-action="pause" disabled>⏸ 暂停</button>
+                            <button class="btn btn-timer-reset" data-timer="3" data-action="reset">↺ 重置</button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 食谱卡片区 -->
+            <section class="card" id="recipe-section">
+                <h2><span class="section-icon">📖</span>我的专属食谱</h2>
+                <div class="recipe-grid" id="recipeGrid"></div>
+            </section>
+
+            <!-- 面包作品展示栏 -->
+            <section class="card" id="photo-gallery-section">
+                <h2><span class="section-icon">📸</span>我的面包作品展</h2>
+                <div class="photo-upload-btns">
+                    <button class="btn btn-primary" id="btnCameraUpload" title="使用相机拍摄面包照片">📷 拍照上传</button>
+                    <button class="btn btn-secondary" id="btnAlbumUpload" title="从相册中选择面包照片">🖼️ 相册上传</button>
+                </div>
+                <input type="file" id="cameraFileInput" accept="image/*" capture="environment" style="display:none;">
+                <input type="file" id="albumFileInput" accept="image/*" style="display:none;">
+                <div class="photo-grid" id="photoGrid"></div>
+            </section>
+
+            <!-- 照片灯箱 -->
+            <div class="photo-lightbox" id="photoLightbox">
+                <button class="lightbox-close" id="lightboxClose" title="关闭">✕</button>
+                <img src="" alt="面包作品大图" id="lightboxImg">
+            </div>
+
+            <!-- 照片详情编辑弹窗 -->
+            <div class="photo-detail-overlay" id="photoDetailOverlay">
+                <div class="photo-detail-box">
+                    <h3 id="photoDetailTitle">📝 记录面包作品</h3>
+                    <input type="hidden" id="photoDetailId" value="">
+                    <img src="" alt="作品预览" class="detail-preview" id="photoDetailPreview">
+                    <div class="form-group">
+                        <label for="photoDetailDate">📅 烘焙日期</label>
+                        <input type="date" id="photoDetailDate">
+                    </div>
+                    <div class="form-group">
+                        <label>🌤️ 天气</label>
+                        <div class="weather-quick-select" id="weatherQuickSelect">
+                            <button class="weather-tag" data-weather="☀️ 晴天">☀️ 晴天</button>
+                            <button class="weather-tag" data-weather="⛅ 多云">⛅ 多云</button>
+                            <button class="weather-tag" data-weather="☁️ 阴天">☁️ 阴天</button>
+                            <button class="weather-tag" data-weather="🌧️ 雨天">🌧️ 雨天</button>
+                            <button class="weather-tag" data-weather="🌈 雨后天晴">🌈 彩虹</button>
+                            <button class="weather-tag" data-weather="❄️ 雪天">❄️ 雪天</button>
+                        </div>
+                        <input type="text" id="photoDetailWeather" placeholder="或自定义天气描述，如：微风拂面、闷热…" maxlength="20">
+                    </div>
+                    <div class="form-group">
+                        <label for="photoDetailThoughts">💭 烘焙感想</label>
+                        <textarea id="photoDetailThoughts" rows="3" placeholder="记录这次烘焙的心情、心得、小插曲…" maxlength="500"></textarea>
+                    </div>
+                    <div class="form-btns">
+                        <button class="btn btn-primary" id="btnSavePhotoDetail">💾 保存</button>
+                        <button class="btn btn-secondary" id="btnCancelPhotoDetail">取消</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 互动彩蛋 -->
+            <section class="card easter-egg-area">
+                <h2><span class="section-icon">✨</span>点我有惊喜</h2>
+                <div id="easter-egg-bread" title="点我一下！">🍞</div>
+                <p class="easter-hint">👆 点击面包，收获今日份的甜蜜祝福</p>
+            </section>
+
+            <!-- 烘焙小贴士 -->
+            <section class="card" id="tips-section">
+                <h2><span class="section-icon">💡</span>烘焙小贴士</h2>
+                <ul class="tips-list">
+                    <li><span class="tip-num">1</span><strong>酵母活性检查：</strong>使用前将酵母溶于温水（约35℃）中，静置5-10分钟，若产生丰富泡沫说明酵母活性良好。</li>
+                    <li><span class="tip-num">2</span><strong>面团出膜判断：</strong>取一小块面团轻轻拉开，若能拉出均匀透光的薄膜（手套膜），说明揉面到位。</li>
+                    <li><span class="tip-num">3</span><strong>发酵环境控制：</strong>理想发酵温度为28-32℃，湿度75%左右。可在烤箱内放一碗热水营造温湿环境。</li>
+                    <li><span class="tip-num">4</span><strong>黄油软化而非融化：</strong>黄油应在室温下软化至手指可轻松按压，而非加热成液态，否则影响面团结构。</li>
+                    <li><span class="tip-num">5</span><strong>烤箱提前预热：</strong>务必提前15-20分钟预热烤箱至目标温度，确保面团入炉时温度稳定。</li>
+                    <li><span class="tip-num">6</span><strong>面包保存方法：</strong>出炉后彻底冷却再密封保存。常温2-3天，冷冻可保存2周，食用前回温或复烤即可。</li>
+                </ul>
+            </section>
+
+            <!-- 页脚 -->
+            <footer class="footer">
+                <p>🍞 面包食堂 · 用双手揉出温暖，用时间烤出幸福 🍞</p>
+                <p style="margin-top:6px; font-size:12px;">给你的专属面包工具，希望你每次烘焙都顺利～ <span class="footer-heart">💛</span></p>
+            </footer>
+        </div>
+    </div>
+
+    <!-- 计时完成 Toast -->
+    <div class="timer-toast" id="timerToast">🍞 面包烤好啦 ✨</div>
+
+    <!-- 彩蛋弹窗 -->
+    <div class="modal-overlay" id="modalOverlay">
+        <div class="modal-box">
+            <span class="modal-emoji">💛</span>
+            <p class="modal-text" id="modalText"></p>
+            <button class="btn-close-modal" id="btnCloseModal">收下温暖 ✨</button>
+        </div>
+    </div>
+
+    <!-- 个人资料弹窗 -->
+    <div class="modal-overlay" id="profileModalOverlay">
+        <div class="modal-box profile-form-box">
+            <h3>👤 个人资料</h3>
+            <div style="text-align:center;margin-bottom:12px;">
+                <span style="font-size:13px;color:var(--text-light);">当前账号：</span>
+                <span style="font-size:14px;color:var(--warm-brown);font-weight:700;" id="profileUsername"></span>
+            </div>
+            <div class="form-group">
+                <label for="profileNickname">💛 昵称</label>
+                <input type="text" id="profileNickname" placeholder="你的昵称" maxlength="20">
+            </div>
+            <hr style="border:none;border-top:1px dashed #E8DCC8;margin:16px 0;">
+            <h4 style="font-size:15px;color:var(--warm-brown);margin-bottom:12px;text-align:center;">🤖 AI 搜索配置</h4>
+            <div class="form-group">
+                <label for="profileDeepSeekKey">🔑 DeepSeek API Key</label>
+                <input type="password" id="profileDeepSeekKey" placeholder="输入你的 DeepSeek API Key（sk-...）" maxlength="60">
+                <span style="font-size:11px;color:var(--text-light);margin-top:4px;">用于 AI 面包配方智能搜索，留空则使用内置配方库</span>
+            </div>
+            <hr style="border:none;border-top:1px dashed #E8DCC8;margin:16px 0;">
+            <h4 style="font-size:15px;color:var(--warm-brown);margin-bottom:12px;text-align:center;">🔒 修改密码（留空则不修改）</h4>
+            <div class="form-group">
+                <label for="profileOldPassword">旧密码</label>
+                <input type="password" id="profileOldPassword" placeholder="输入当前密码" maxlength="30">
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="profileNewPassword">新密码</label>
+                    <input type="password" id="profileNewPassword" placeholder="输入新密码" maxlength="30">
+                </div>
+                <div class="form-group">
+                    <label for="profileConfirmPassword">确认新密码</label>
+                    <input type="password" id="profileConfirmPassword" placeholder="再次输入新密码" maxlength="30">
+                </div>
+            </div>
+            <p class="profile-error-text" id="profileError"></p>
+            <div class="form-btns">
+                <button class="btn btn-primary" id="btnSaveProfile">💾 保存</button>
+                <button class="btn btn-secondary" id="btnCancelProfile">取消</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 菜谱表单弹窗 -->
+    <div class="modal-overlay recipe-modal" id="recipeModalOverlay">
+        <div class="modal-box recipe-form-box">
+            <h3 id="recipeFormTitle">📝 添加新食谱</h3>
+            <input type="hidden" id="recipeFormId" value="">
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="recipeFormName">🍞 食谱名称 *</label>
+                    <input type="text" id="recipeFormName" placeholder="例如：肉桂卷" maxlength="30" required>
+                </div>
+                <div class="form-group">
+                    <label for="recipeFormEmoji">🎨 图标 Emoji</label>
+                    <input type="text" id="recipeFormEmoji" placeholder="例如：🥐" maxlength="4">
+                </div>
+            </div>
+            <div class="form-group">
+                <label for="recipeFormIngredients">🧾 配方与食材 *</label>
+                <textarea id="recipeFormIngredients" rows="2" placeholder="例如：高筋面粉 300g、温水 180g、细砂糖 30g……" required></textarea>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="recipeFormOvenTemp">🌡️ 烤箱温度</label>
+                    <input type="text" id="recipeFormOvenTemp" placeholder="例如：上下火 180℃" maxlength="40">
+                </div>
+                <div class="form-group">
+                    <label for="recipeFormBakeTime">🔥 烘烤时长</label>
+                    <input type="text" id="recipeFormBakeTime" placeholder="例如：约 35 分钟" maxlength="30">
+                </div>
+            </div>
+            <div class="form-group">
+                <label for="recipeFormFermentation">🫧 发酵时长</label>
+                <input type="text" id="recipeFormFermentation" placeholder="例如：一发约 60 分钟 / 二发约 40 分钟" maxlength="60">
+            </div>
+            <div class="form-group">
+                <label for="recipeFormTags">🏷️ 标签（用逗号分隔）</label>
+                <input type="text" id="recipeFormTags" placeholder="例如：#经典, #新手友好, #百搭" maxlength="80">
+            </div>
+            <div class="form-btns">
+                <button class="btn btn-primary" id="btnSaveRecipe">💾 保存食谱</button>
+                <button class="btn btn-secondary" id="btnCancelRecipe">取消</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 重置按钮 -->
+    <div class="reset-area">
+        <button id="btn-reset-all" title="重置全部数据（清空计算器历史）">🗑</button>
+    </div>
+
+    <!-- ============================================================
+         JavaScript
+         ============================================================ -->
+    <script>
+        (function () {
+            "use strict";
+
+            /* ==========================================================
+               🔐 用户系统 — 账号存储在 localStorage，支持注册/修改资料/改密码
+                  默认内置账号 gxy / bread123，新注册用户自动持久化
+               ========================================================== */
+            const USERS_STORAGE_KEY = "bakery_all_users";
+            const DEFAULT_USERS = [
+                { username: "gxy", password: "bread123", nickname: "gxy" },
+            ];
+
+            /** 加载全部用户（优先从 localStorage，否则用默认值初始化） */
+            function loadAllUsers() {
+                try {
+                    var raw = localStorage.getItem(USERS_STORAGE_KEY);
+                    if (raw) { return JSON.parse(raw); }
+                } catch (e) { /* ignore */ }
+                // 首次使用，写入默认用户
+                saveAllUsers(DEFAULT_USERS.slice());
+                return DEFAULT_USERS.slice();
+            }
+
+            /** 保存全部用户到 localStorage */
+            function saveAllUsers(users) {
+                try { localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(users)); }
+                catch (e) { console.warn("保存用户数据失败：", e); }
+            }
+
+            /** 根据用户名查找用户 */
+            function findUser(username) {
+                var users = loadAllUsers();
+                for (var i = 0; i < users.length; i++) {
+                    if (users[i].username === username) return users[i];
+                }
+                return null;
+            }
+
+            /** 更新指定用户的信息并保存 */
+            function updateUser(username, updates) {
+                var users = loadAllUsers();
+                for (var i = 0; i < users.length; i++) {
+                    if (users[i].username === username) {
+                        if (updates.nickname !== undefined) users[i].nickname = updates.nickname;
+                        if (updates.password !== undefined) users[i].password = updates.password;
+                        saveAllUsers(users);
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            /** 注册新用户 */
+            function registerUser(username, password, nickname) {
+                var users = loadAllUsers();
+                // 检查用户名是否已存在
+                for (var i = 0; i < users.length; i++) {
+                    if (users[i].username === username) return false;
+                }
+                users.push({ username: username, password: password, nickname: nickname || username });
+                saveAllUsers(users);
+                return true;
+            }
+
+            let currentUser = null; // 当前登录用户信息
+
+            /** 获取当前用户的专属存储键（数据隔离） */
+            function getStorageKey(base) {
+                var u = currentUser ? currentUser.username : "default";
+                return "bakery_" + u + "_" + base;
+            }
+
+            // ==========================================================
+            // 0. 登录 / 注册系统
+            // ==========================================================
+            const LOGIN_STORAGE_KEY = "gxy_bakery_current_user";
+            const loginOverlay    = document.getElementById("loginOverlay");
+            const loginBox        = loginOverlay.querySelector(".login-box");
+            const mainWrapper     = document.getElementById("mainWrapper");
+            const loginUsername   = document.getElementById("loginUsername");
+            const loginPassword   = document.getElementById("loginPassword");
+            const loginConfirmPwd = document.getElementById("loginConfirmPassword");
+            const regNickname     = document.getElementById("regNickname");
+            const loginError      = document.getElementById("loginError");
+            const loginHint       = document.getElementById("loginHint");
+            const btnLogin        = document.getElementById("btnLogin");
+            const btnLogout       = document.getElementById("btnLogout");
+            const btnToggleReg    = document.getElementById("btnToggleRegister");
+            const toggleLabel     = document.getElementById("toggleLabel");
+            const registerFields  = document.getElementById("registerOnlyFields");
+            const confirmField    = document.getElementById("registerConfirmField");
+            var isRegisterMode = false;
+
+            /** 切换登录/注册模式 */
+            function setLoginMode(isRegister) {
+                isRegisterMode = isRegister;
+                if (isRegister) {
+                    loginBox.classList.add("register-mode");
+                    btnLogin.textContent = "✨ 注册新账号";
+                    loginHint.textContent = "🍞 注册后即可拥有专属面包空间";
+                    toggleLabel.textContent = "已有账号？";
+                    btnToggleReg.textContent = "去登录";
+                    // 确保注册字段显示（CSS规则可能不生效时用JS兜底）
+                    registerFields.style.display = "block";
+                    confirmField.style.display = "block";
+                } else {
+                    loginBox.classList.remove("register-mode");
+                    btnLogin.textContent = "✨ 进入我的面包食堂";
+                    loginHint.textContent = "🔐 专属私人空间 · 只有你能访问";
+                    toggleLabel.textContent = "没有账号？";
+                    btnToggleReg.textContent = "立即注册";
+                    registerFields.style.display = "none";
+                    confirmField.style.display = "none";
+                    // 清空注册专属字段
+                    if (regNickname) regNickname.value = "";
+                    if (loginConfirmPwd) loginConfirmPwd.value = "";
+                }
+                loginError.textContent = "";
+            }
+
+            /** 检查是否已登录 */
+            function isLoggedIn() {
+                try {
+                    var stored = sessionStorage.getItem(LOGIN_STORAGE_KEY);
+                    if (stored) {
+                        var data = JSON.parse(stored);
+                        var found = findUser(data.username);
+                        if (found && data.loggedIn === true) {
+                            currentUser = { username: found.username, nickname: found.nickname || found.username };
+                            return true;
+                        }
+                    }
+                } catch (e) { /* ignore */ }
+                return false;
+            }
+
+            function saveLoginState(username) {
+                try {
+                    sessionStorage.setItem(LOGIN_STORAGE_KEY, JSON.stringify({
+                        username: username, loggedIn: true, timestamp: Date.now(),
+                    }));
+                } catch (e) { console.warn("保存登录状态失败：", e); }
+            }
+
+            function clearLoginState() {
+                try { sessionStorage.removeItem(LOGIN_STORAGE_KEY); }
+                catch (e) { /* ignore */ }
+            }
+
+            function showMainContent() {
+                loginOverlay.classList.add("hidden");
+                mainWrapper.classList.remove("hidden");
+            }
+
+            function showLoginScreen() {
+                mainWrapper.classList.add("hidden");
+                loginOverlay.classList.remove("hidden");
+                loginUsername.value = "";
+                loginPassword.value = "";
+                loginError.textContent = "";
+                setLoginMode(false);
+            }
+
+            /** 执行登录或注册 */
+            function doLoginOrRegister() {
+                var user = loginUsername.value.trim();
+                var pass = loginPassword.value.trim();
+
+                if (!user) { loginError.textContent = "⚠️ 请输入账号"; loginUsername.focus(); return; }
+                if (!pass) { loginError.textContent = "⚠️ 请输入密码"; loginPassword.focus(); return; }
+
+                if (isRegisterMode) {
+                    // ===== 注册流程 =====
+                    var nickname = regNickname ? regNickname.value.trim() : "";
+                    var confirmPass = loginConfirmPwd ? loginConfirmPwd.value : "";
+                    if (!nickname) { loginError.textContent = "⚠️ 请输入昵称"; regNickname.focus(); return; }
+                    if (pass !== confirmPass) { loginError.textContent = "⚠️ 两次密码不一致"; loginConfirmPwd.focus(); return; }
+                    if (pass.length < 3) { loginError.textContent = "⚠️ 密码至少3位"; loginPassword.focus(); return; }
+                    if (findUser(user)) { loginError.textContent = "⚠️ 该账号已被注册"; loginUsername.focus(); return; }
+
+                    if (registerUser(user, pass, nickname)) {
+                        currentUser = { username: user, nickname: nickname };
+                        loginError.textContent = "";
+                        saveLoginState(user);
+                        setLoginMode(false);
+                        showMainContent();
+                        renderHistoryList();
+                        renderAllRecipes();
+                    } else {
+                        loginError.textContent = "❌ 注册失败，请重试";
+                    }
+                } else {
+                    // ===== 登录流程 =====
+                    var found = findUser(user);
+                    if (found && found.password === pass) {
+                        currentUser = { username: found.username, nickname: found.nickname || found.username };
+                        loginError.textContent = "";
+                        saveLoginState(found.username);
+                        showMainContent();
+                        renderHistoryList();
+                        renderAllRecipes();
+                    } else {
+                        loginError.textContent = "❌ 账号或密码错误，请重试";
+                        loginPassword.value = "";
+                        loginPassword.focus();
+                        loginError.style.animation = "none";
+                        loginError.offsetHeight;
+                        loginError.style.animation = "shake 0.4s ease";
+                    }
+                }
+            }
+
+            function doLogout() {
+                var confirmed = confirm("确定要退出登录吗？\n\n退出后需要重新输入密码才能访问。");
+                if (!confirmed) return;
+                currentUser = null;
+                clearLoginState();
+                showLoginScreen();
+            }
+
+            // ==========================================================
+            // 个人资料编辑
+            // ==========================================================
+            const profileModalOverlay     = document.getElementById("profileModalOverlay");
+            const profileUsernameDisplay  = document.getElementById("profileUsername");
+            const profileNicknameInput    = document.getElementById("profileNickname");
+            const profileOldPassword      = document.getElementById("profileOldPassword");
+            const profileNewPassword      = document.getElementById("profileNewPassword");
+            const profileConfirmPassword  = document.getElementById("profileConfirmPassword");
+            const profileDeepSeekKey      = document.getElementById("profileDeepSeekKey");
+            const profileError            = document.getElementById("profileError");
+            const btnSaveProfile          = document.getElementById("btnSaveProfile");
+            const btnCancelProfile        = document.getElementById("btnCancelProfile");
+            const btnProfile              = document.getElementById("btnProfile");
+
+            function openProfileModal() {
+                if (!currentUser) return;
+                var user = findUser(currentUser.username);
+                profileUsernameDisplay.textContent = currentUser.username;
+                profileNicknameInput.value = user ? user.nickname : "";
+                profileDeepSeekKey.value = getDeepSeekApiKey();
+                profileOldPassword.value = "";
+                profileNewPassword.value = "";
+                profileConfirmPassword.value = "";
+                profileError.textContent = "";
+                profileModalOverlay.classList.add("active");
+            }
+
+            function closeProfileModal() {
+                profileModalOverlay.classList.remove("active");
+            }
+
+            function saveProfile() {
+                if (!currentUser) return;
+                var newNickname = profileNicknameInput.value.trim();
+                var oldPwd = profileOldPassword.value;
+                var newPwd = profileNewPassword.value;
+                var confirmPwd = profileConfirmPassword.value;
+
+                // 如果密码字段全部为空 → 只修改昵称和API Key
+                if (!oldPwd && !newPwd && !confirmPwd) {
+                    if (!newNickname) { profileError.textContent = "⚠️ 昵称不能为空"; return; }
+                    updateUser(currentUser.username, { nickname: newNickname });
+                    currentUser.nickname = newNickname;
+                    saveDeepSeekApiKey(profileDeepSeekKey.value.trim());
+                    profileError.textContent = "";
+                    alert("✅ 个人资料已保存！");
+                    closeProfileModal();
+                    return;
+                }
+
+                // 有填写密码字段 → 验证并修改密码
+                var user = findUser(currentUser.username);
+                if (!oldPwd) { profileError.textContent = "⚠️ 请输入旧密码"; return; }
+                if (oldPwd !== user.password) { profileError.textContent = "❌ 旧密码不正确"; return; }
+                if (!newPwd) { profileError.textContent = "⚠️ 请输入新密码"; return; }
+                if (newPwd.length < 3) { profileError.textContent = "⚠️ 新密码至少3位"; return; }
+                if (newPwd !== confirmPwd) { profileError.textContent = "⚠️ 两次新密码不一致"; return; }
+
+                updateUser(currentUser.username, { nickname: newNickname || currentUser.nickname, password: newPwd });
+                currentUser.nickname = newNickname || currentUser.nickname;
+                profileError.textContent = "";
+                closeProfileModal();
+                // 密码修改后强制退出，需重新登录
+                alert("✅ 密码已修改成功！即将返回登录页，请使用新密码重新登录。");
+                currentUser = null;
+                clearLoginState();
+                showLoginScreen();
+            }
+
+            // 绑定登录/注册事件
+            btnLogin.addEventListener("click", doLoginOrRegister);
+            loginPassword.addEventListener("keydown", function (e) {
+                if (e.key === "Enter") doLoginOrRegister();
+            });
+            loginUsername.addEventListener("keydown", function (e) {
+                if (e.key === "Enter") {
+                    if (isRegisterMode && regNickname) { regNickname.focus(); }
+                    else { loginPassword.focus(); }
+                }
+            });
+            if (loginConfirmPwd) {
+                loginConfirmPwd.addEventListener("keydown", function (e) {
+                    if (e.key === "Enter") doLoginOrRegister();
+                });
+            }
+            btnToggleReg.addEventListener("click", function () {
+                setLoginMode(!isRegisterMode);
+            });
+            btnLogout.addEventListener("click", doLogout);
+
+            // 绑定个人资料弹窗事件
+            btnProfile.addEventListener("click", openProfileModal);
+            btnSaveProfile.addEventListener("click", saveProfile);
+            btnCancelProfile.addEventListener("click", closeProfileModal);
+            profileModalOverlay.addEventListener("click", function (e) {
+                if (e.target === profileModalOverlay) closeProfileModal();
+            });
+            document.addEventListener("keydown", function (e) {
+                if (e.key === "Escape" && profileModalOverlay.classList.contains("active")) {
+                    closeProfileModal();
+                }
+            });
+
+            // 页面加载时检查登录状态
+            if (isLoggedIn()) {
+                showMainContent();
+            } else {
+                showLoginScreen();
+            }
+
+            // 登录抖动动画 CSS 注入
+            var shakeStyle = document.createElement("style");
+            shakeStyle.textContent = "@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}50%{transform:translateX(6px)}75%{transform:translateX(-4px)}}";
+            document.head.appendChild(shakeStyle);
+
+            /* ==========================================================
+               1. 面粉飘落动画
+               ========================================================== */
+            const flourContainer = document.getElementById("flour-container");
+            const PARTICLE_COUNT = 35;
+            function createFlourParticle() {
+                const particle = document.createElement("div");
+                particle.classList.add("flour-particle");
+                const size = Math.random() * 4 + 2;
+                const left = Math.random() * 100;
+                const duration = Math.random() * 10 + 8;
+                const delay = Math.random() * 10;
+                const opacity = Math.random() * 0.3 + 0.25;
+                particle.style.width = size + "px";
+                particle.style.height = size + "px";
+                particle.style.left = left + "%";
+                particle.style.animationDuration = duration + "s";
+                particle.style.animationDelay = delay + "s";
+                particle.style.opacity = opacity;
+                return particle;
+            }
+            for (let i = 0; i < PARTICLE_COUNT; i++) {
+                flourContainer.appendChild(createFlourParticle());
+            }
+
+            /* ==========================================================
+               2. 食材用量换算计算器
+               ========================================================== */
+            // 默认6种基础食材
+            const DEFAULT_INGREDIENTS = [
+                { id: "Flour",  name: "高筋面粉", amount: 300, unit: "g" },
+                { id: "Water",  name: "温水",     amount: 180, unit: "g" },
+                { id: "Sugar",  name: "细砂糖",   amount: 30,  unit: "g" },
+                { id: "Yeast",  name: "耐高糖酵母", amount: 4,   unit: "g" },
+                { id: "Butter", name: "黄油",     amount: 25,  unit: "g" },
+                { id: "Salt",   name: "食盐",     amount: 3,   unit: "g" },
+            ];
+            // 当前计算器使用的食材列表（动态）
+            var currentCalculatorIngredients = [];
+
+            const inputOriginalServings   = document.getElementById("originalServings");
+            const inputTargetServings     = document.getElementById("targetServings");
+            const btnCalculate            = document.getElementById("btnCalculate");
+            const btnClearCalculator      = document.getElementById("btnClearCalculator");
+            const btnRestoreDefaults      = document.getElementById("btnRestoreDefaults");
+            const ingredientFieldsContainer = document.getElementById("ingredientFieldsContainer");
+            const resultTableWrap         = document.getElementById("resultTableWrap");
+            const resultTableBody         = document.getElementById("resultTableBody");
+            const historyList             = document.getElementById("historyList");
+
+            /** 动态渲染食材输入字段 */
+            function renderIngredientFields(ingredients) {
+                currentCalculatorIngredients = ingredients.slice(); // 深拷贝
+                ingredientFieldsContainer.innerHTML = "";
+                for (var i = 0; i < ingredients.length; i++) {
+                    var ing = ingredients[i];
+                    var div = document.createElement("div");
+                    div.classList.add("form-group");
+                    div.innerHTML =
+                        `<label for="ing-${ing.id}">${escapeHTML(ing.name)} — 原始克重</label>` +
+                        `<div class="input-with-unit">` +
+                        `<input type="number" id="ing-${ing.id}" value="${ing.amount}" min="0" step="0.1" placeholder="${ing.unit}">` +
+                        `<span class="unit-label">${ing.unit}</span>` +
+                        `</div>`;
+                    ingredientFieldsContainer.appendChild(div);
+                }
+            }
+
+            /** 根据动态ID获取食材输入值 */
+            function getIngredientValue(ingId) {
+                var input = document.getElementById("ing-" + ingId);
+                if (!input) return 0;
+                var val = parseFloat(input.value);
+                return isNaN(val) || val < 0 ? 0 : val;
+            }
+
+            /** 根据动态ID设置食材输入值 */
+            function setIngredientValue(ingId, value) {
+                var input = document.getElementById("ing-" + ingId);
+                if (input) input.value = value;
+            }
+
+            function getOriginalServings() {
+                const val = parseFloat(inputOriginalServings.value);
+                return isNaN(val) || val <= 0 ? 1 : val;
+            }
+            function getTargetServings() {
+                const val = parseFloat(inputTargetServings.value);
+                return isNaN(val) || val <= 0 ? 1 : val;
+            }
+
+            /** 读取所有动态食材当前值用于计算 */
+            function readCurrentIngredients() {
+                var results = [];
+                for (var i = 0; i < currentCalculatorIngredients.length; i++) {
+                    var ing = currentCalculatorIngredients[i];
+                    var originalWeight = getIngredientValue(ing.id);
+                    results.push({
+                        id: ing.id,
+                        name: ing.name,
+                        unit: ing.unit,
+                        original: originalWeight,
+                        converted: 0,
+                    });
+                }
+                return results;
+            }
+
+            function calculateConversion() {
+                const originalServings = getOriginalServings();
+                const targetServings   = getTargetServings();
+                const ratio = targetServings / originalServings;
+                const results = readCurrentIngredients();
+                for (var i = 0; i < results.length; i++) {
+                    results[i].converted = Math.round(results[i].original * ratio * 100) / 100;
+                }
+                return { results, originalServings, targetServings, ratio };
+            }
+
+            function renderResultTable(calcData) {
+                resultTableBody.innerHTML = "";
+                for (var i = 0; i < calcData.results.length; i++) {
+                    const item = calcData.results[i];
+                    const tr = document.createElement("tr");
+                    tr.innerHTML =
+                        `<td>${escapeHTML(item.name)}</td>` +
+                        `<td>${item.original} ${item.unit}</td>` +
+                        `<td class="highlight-num">${item.converted.toFixed(2)} ${item.unit}</td>`;
+                    resultTableBody.appendChild(tr);
+                }
+                resultTableWrap.style.display = "block";
+            }
+
+            /* 计算历史 LocalStorage — 使用动态键实现用户数据隔离 */
+            function loadHistory() {
+                try {
+                    const raw = localStorage.getItem(getStorageKey("calc_history"));
+                    return raw ? JSON.parse(raw) : [];
+                } catch (e) { return []; }
+            }
+            function saveHistory(history) {
+                try { localStorage.setItem(getStorageKey("calc_history"), JSON.stringify(history)); }
+                catch (e) { console.warn("保存历史记录失败：", e); }
+            }
+            function addHistoryRecord(calcData) {
+                const history = loadHistory();
+                const record = {
+                    id: Date.now(),
+                    time: new Date().toLocaleString("zh-CN"),
+                    originalServings: calcData.originalServings,
+                    targetServings: calcData.targetServings,
+                    ratio: calcData.ratio,
+                    ingredients: calcData.results.map(function(r) {
+                        return { name: r.name, original: r.original, converted: r.converted, unit: r.unit };
+                    }),
+                };
+                history.unshift(record);
+                const MAX_HISTORY = 20;
+                if (history.length > MAX_HISTORY) history.length = MAX_HISTORY;
+                saveHistory(history);
+                renderHistoryList();
+            }
+            function deleteHistoryRecord(recordId) {
+                let history = loadHistory();
+                history = history.filter(function(r) { return r.id !== recordId; });
+                saveHistory(history);
+                renderHistoryList();
+            }
+            function clearAllHistory() {
+                saveHistory([]);
+                renderHistoryList();
+            }
+            function renderHistoryList() {
+                const history = loadHistory();
+                if (history.length === 0) {
+                    historyList.innerHTML = '<li style="color:var(--text-light);">暂无历史记录</li>';
+                    return;
+                }
+                historyList.innerHTML = "";
+                for (var hi = 0; hi < history.length; hi++) {
+                    const record = history[hi];
+                    const li = document.createElement("li");
+                    const summary =
+                        `${record.time} ｜ ` +
+                        `${record.originalServings} 份 → ${record.targetServings} 份 ` +
+                        `（比例 ×${record.ratio.toFixed(2)}）`;
+                    li.innerHTML =
+                        `<span>📝 ${summary}</span>` +
+                        `<button class="delete-history" data-id="${record.id}" title="删除此条记录">✕</button>`;
+                    li.querySelector(".delete-history").addEventListener("click", function () {
+                        deleteHistoryRecord(record.id);
+                    });
+                    historyList.appendChild(li);
+                }
+            }
+
+            btnCalculate.addEventListener("click", function () {
+                if (getOriginalServings() <= 0) {
+                    alert("⚠️ 请输入有效的原配方份数（大于0）");
+                    return;
+                }
+                const calcData = calculateConversion();
+                renderResultTable(calcData);
+                addHistoryRecord(calcData);
+                resultTableWrap.scrollIntoView({ behavior: "smooth", block: "nearest" });
+            });
+
+            /** 重置为默认食材 */
+            function restoreDefaultIngredients() {
+                renderIngredientFields(DEFAULT_INGREDIENTS.map(function(d) {
+                    return { id: d.id, name: d.name, amount: d.amount, unit: d.unit };
+                }));
+                inputOriginalServings.value = 1;
+                inputTargetServings.value = 2;
+                resultTableWrap.style.display = "none";
+                resultTableBody.innerHTML = "";
+            }
+
+            btnClearCalculator.addEventListener("click", restoreDefaultIngredients);
+            btnRestoreDefaults.addEventListener("click", restoreDefaultIngredients);
+
+            // 页面初始化：渲染默认食材
+            restoreDefaultIngredients();
+            renderHistoryList();
+
+            /* ==========================================================
+               3. 食谱管理
+               ========================================================== */
+            const PRESET_RECIPES = [
+                {
+                    id: "preset-1", name: "经典吐司", emoji: "🍞",
+                    ingredients: "高筋面粉 300g、温水 180g、细砂糖 30g、耐高糖酵母 4g、黄油 25g、食盐 3g",
+                    ovenTemp: "上下火 180℃", fermentation: "一发约 60 分钟 / 二发约 40 分钟",
+                    bakeTime: "约 35 分钟", tags: ["#经典", "#百搭", "#新手友好"],
+                },
+                {
+                    id: "preset-2", name: "贝果", emoji: "🥯",
+                    ingredients: "高筋面粉 250g、温水 150g、细砂糖 10g、耐高糖酵母 3g、黄油 8g、食盐 4g",
+                    ovenTemp: "上下火 200℃", fermentation: "一发约 50 分钟 / 二发约 25 分钟",
+                    bakeTime: "约 18 分钟", tags: ["#有嚼劲", "#低糖", "#百变搭配"],
+                },
+                {
+                    id: "preset-3", name: "软欧包", emoji: "🥖",
+                    ingredients: "高筋面粉 280g、温水 170g、细砂糖 20g、耐高糖酵母 3.5g、黄油 20g、食盐 3g",
+                    ovenTemp: "上下火 190℃（蒸汽辅助）", fermentation: "一发约 70 分钟 / 二发约 35 分钟",
+                    bakeTime: "约 28 分钟", tags: ["#外脆内软", "#欧式风味", "#健康低脂"],
+                },
+            ];
+
+            // 用户菜谱存储 — 使用动态键实现用户数据隔离
+            function loadUserRecipes() {
+                try {
+                    const raw = localStorage.getItem(getStorageKey("user_recipes"));
+                    return raw ? JSON.parse(raw) : [];
+                } catch (e) { return []; }
+            }
+            function saveUserRecipes(recipes) {
+                try { localStorage.setItem(getStorageKey("user_recipes"), JSON.stringify(recipes)); }
+                catch (e) { console.warn("保存菜谱失败：", e); }
+            }
+            const recipeGrid           = document.getElementById("recipeGrid");
+            const recipeModalOverlay   = document.getElementById("recipeModalOverlay");
+            const recipeFormTitle      = document.getElementById("recipeFormTitle");
+            const recipeFormId         = document.getElementById("recipeFormId");
+            const recipeFormName       = document.getElementById("recipeFormName");
+            const recipeFormEmoji      = document.getElementById("recipeFormEmoji");
+            const recipeFormIngredients = document.getElementById("recipeFormIngredients");
+            const recipeFormOvenTemp   = document.getElementById("recipeFormOvenTemp");
+            const recipeFormFermentation = document.getElementById("recipeFormFermentation");
+            const recipeFormBakeTime   = document.getElementById("recipeFormBakeTime");
+            const recipeFormTags       = document.getElementById("recipeFormTags");
+            const btnSaveRecipe        = document.getElementById("btnSaveRecipe");
+            const btnCancelRecipe      = document.getElementById("btnCancelRecipe");
+
+            function escapeHTML(str) {
+                const div = document.createElement("div");
+                div.appendChild(document.createTextNode(str));
+                return div.innerHTML;
+            }
+
+            function createRecipeCard(recipe, isPreset) {
+                const card = document.createElement("div");
+                card.classList.add("recipe-card");
+                if (isPreset) {
+                    card.classList.add("preset-recipe");
+                } else {
+                    card.classList.add("user-recipe");
+                }
+                card.setAttribute("data-recipe-id", recipe.id);
+                if (isPreset) {
+                    const badge = document.createElement("span");
+                    badge.classList.add("preset-badge");
+                    badge.textContent = "内置";
+                    card.appendChild(badge);
+                }
+                if (!isPreset) {
+                    const actions = document.createElement("div");
+                    actions.classList.add("recipe-actions");
+                    actions.innerHTML =
+                        `<button class="btn-recipe-action btn-edit" title="编辑此菜谱" data-action="edit" data-id="${recipe.id}">✎</button>` +
+                        `<button class="btn-recipe-action btn-delete" title="删除此菜谱" data-action="delete" data-id="${recipe.id}">✕</button>`;
+                    card.appendChild(actions);
+                }
+                const emoji = document.createElement("span");
+                emoji.classList.add("recipe-emoji");
+                emoji.textContent = recipe.emoji || "🍞";
+                card.appendChild(emoji);
+                const h3 = document.createElement("h3");
+                h3.textContent = recipe.name;
+                card.appendChild(h3);
+                const detail = document.createElement("div");
+                detail.classList.add("recipe-detail");
+                detail.innerHTML =
+                    (recipe.ingredients ? `<p><span>🧾 配方：</span>${escapeHTML(recipe.ingredients)}</p>` : "") +
+                    (recipe.ovenTemp ? `<p><span>🌡️ 烤箱温度：</span>${escapeHTML(recipe.ovenTemp)}</p>` : "") +
+                    (recipe.fermentation ? `<p><span>🫧 发酵时长：</span>${escapeHTML(recipe.fermentation)}</p>` : "") +
+                    (recipe.bakeTime ? `<p><span>🔥 烘烤时长：</span>${escapeHTML(recipe.bakeTime)}</p>` : "");
+                card.appendChild(detail);
+                if (recipe.tags && recipe.tags.length > 0) {
+                    const tagsDiv = document.createElement("div");
+                    tagsDiv.classList.add("recipe-tags");
+                    for (const tag of recipe.tags) {
+                        const span = document.createElement("span");
+                        span.classList.add("recipe-tag");
+                        span.textContent = tag.startsWith("#") ? tag : "#" + tag;
+                        tagsDiv.appendChild(span);
+                    }
+                    card.appendChild(tagsDiv);
+                }
+                return card;
+            }
+
+            function renderAllRecipes() {
+                const userRecipes = loadUserRecipes();
+                recipeGrid.innerHTML = "";
+                for (const recipe of PRESET_RECIPES) {
+                    recipeGrid.appendChild(createRecipeCard(recipe, true));
+                }
+                for (const recipe of userRecipes) {
+                    recipeGrid.appendChild(createRecipeCard(recipe, false));
+                }
+                const addCard = document.createElement("div");
+                addCard.classList.add("recipe-card", "recipe-add-card");
+                addCard.id = "btnAddRecipe";
+                addCard.title = "点击添加你的专属食谱";
+                addCard.innerHTML = `<span class="add-icon">➕</span><span class="add-text">添加我的食谱</span>`;
+                recipeGrid.appendChild(addCard);
+                addCard.addEventListener("click", openAddRecipeForm);
+            }
+
+            function openAddRecipeForm() {
+                recipeFormTitle.textContent = "📝 添加新食谱";
+                recipeFormId.value = "";
+                recipeFormName.value = "";
+                recipeFormEmoji.value = "";
+                recipeFormIngredients.value = "";
+                recipeFormOvenTemp.value = "";
+                recipeFormFermentation.value = "";
+                recipeFormBakeTime.value = "";
+                recipeFormTags.value = "";
+                recipeModalOverlay.classList.add("active");
+            }
+            function openEditRecipeForm(recipeId) {
+                const userRecipes = loadUserRecipes();
+                const recipe = userRecipes.find(r => r.id === recipeId);
+                if (!recipe) return;
+                recipeFormTitle.textContent = "✏️ 编辑食谱";
+                recipeFormId.value = recipe.id;
+                recipeFormName.value = recipe.name || "";
+                recipeFormEmoji.value = recipe.emoji || "";
+                recipeFormIngredients.value = recipe.ingredients || "";
+                recipeFormOvenTemp.value = recipe.ovenTemp || "";
+                recipeFormFermentation.value = recipe.fermentation || "";
+                recipeFormBakeTime.value = recipe.bakeTime || "";
+                recipeFormTags.value = (recipe.tags || []).join(", ");
+                recipeModalOverlay.classList.add("active");
+            }
+            function closeRecipeForm() {
+                recipeModalOverlay.classList.remove("active");
+            }
+            function collectFormRecipe() {
+                const tagsRaw = recipeFormTags.value.trim();
+                const tags = tagsRaw ? tagsRaw.split(/[,，]/).map(t => t.trim()).filter(t => t.length > 0) : [];
+                return {
+                    name: recipeFormName.value.trim(),
+                    emoji: recipeFormEmoji.value.trim() || "🍞",
+                    ingredients: recipeFormIngredients.value.trim(),
+                    ovenTemp: recipeFormOvenTemp.value.trim(),
+                    fermentation: recipeFormFermentation.value.trim(),
+                    bakeTime: recipeFormBakeTime.value.trim(),
+                    tags: tags,
+                };
+            }
+            function saveRecipe() {
+                const recipe = collectFormRecipe();
+                if (!recipe.name) { alert("⚠️ 请输入食谱名称"); recipeFormName.focus(); return; }
+                if (!recipe.ingredients) { alert("⚠️ 请输入配方与食材"); recipeFormIngredients.focus(); return; }
+                const userRecipes = loadUserRecipes();
+                const editId = recipeFormId.value;
+                if (editId) {
+                    const index = userRecipes.findIndex(r => r.id === editId);
+                    if (index !== -1) { recipe.id = editId; userRecipes[index] = recipe; }
+                } else {
+                    recipe.id = "user-" + Date.now();
+                    userRecipes.push(recipe);
+                }
+                saveUserRecipes(userRecipes);
+                closeRecipeForm();
+                renderAllRecipes();
+            }
+            function deleteUserRecipe(recipeId) {
+                const userRecipes = loadUserRecipes();
+                const recipe = userRecipes.find(r => r.id === recipeId);
+                if (!recipe) return;
+                const confirmed = confirm(`确定要删除菜谱「${recipe.name}」吗？\n此操作不可恢复。`);
+                if (!confirmed) return;
+                const updated = userRecipes.filter(r => r.id !== recipeId);
+                saveUserRecipes(updated);
+                renderAllRecipes();
+            }
+
+            recipeGrid.addEventListener("click", function (e) {
+                const btn = e.target.closest("[data-action]");
+                if (!btn) return;
+                const action = btn.getAttribute("data-action");
+                const recipeId = btn.getAttribute("data-id");
+                if (action === "edit") openEditRecipeForm(recipeId);
+                else if (action === "delete") deleteUserRecipe(recipeId);
+            });
+
+            btnSaveRecipe.addEventListener("click", saveRecipe);
+            btnCancelRecipe.addEventListener("click", closeRecipeForm);
+            recipeModalOverlay.addEventListener("click", function (e) {
+                if (e.target === recipeModalOverlay) closeRecipeForm();
+            });
+            document.addEventListener("keydown", function (e) {
+                if (e.key === "Escape" && recipeModalOverlay.classList.contains("active")) {
+                    closeRecipeForm();
+                }
+            });
+
+            renderAllRecipes();
+
+            /* ==========================================================
+               4. 多组独立烘焙计时器 — 含目标时间、完成提示、音效
+               ========================================================== */
+            const timerToast = document.getElementById("timerToast");
+            const btnMute    = document.getElementById("btnMute");
+            let isMuted = false;
+            let toastTimerId = null;
+
+            const timerStates = {
+                1: { elapsed: 0, intervalId: null, targetSeconds: 3600, done: false, mode: "countdown" },
+                2: { elapsed: 0, intervalId: null, targetSeconds: 2400, done: false, mode: "countdown" },
+                3: { elapsed: 0, intervalId: null, targetSeconds: 2100, done: false, mode: "countdown" },
+            };
+
+            function formatTime(totalSeconds) {
+                var t = Math.max(0, Math.floor(totalSeconds));
+                const hours   = Math.floor(t / 3600);
+                const minutes = Math.floor((t % 3600) / 60);
+                const seconds = Math.floor(t % 60);
+                return (
+                    String(hours).padStart(2, "0") + ":" +
+                    String(minutes).padStart(2, "0") + ":" +
+                    String(seconds).padStart(2, "0")
+                );
+            }
+
+            /** 更新计时器显示 — 倒计时显示剩余时间，秒表显示已过时间 */
+            function updateTimerDisplay(timerId) {
+                const display = document.getElementById("timerDisplay" + timerId);
+                if (display) {
+                    const state = timerStates[timerId];
+                    if (state.mode === "stopwatch") {
+                        display.textContent = formatTime(state.elapsed);
+                    } else {
+                        const remaining = Math.max(0, state.targetSeconds - state.elapsed);
+                        display.textContent = formatTime(remaining);
+                    }
+                }
+            }
+
+            function updatePauseButton(timerId) {
+                const pauseBtn = document.querySelector(`button[data-timer="${timerId}"][data-action="pause"]`);
+                if (!pauseBtn) return;
+                const state = timerStates[timerId];
+                if (state.intervalId !== null) {
+                    // 正在运行 → 显示"暂停"
+                    pauseBtn.textContent = "⏸ 暂停";
+                    pauseBtn.disabled = false;
+                } else if (state.elapsed > 0 && !state.done) {
+                    // 暂停中 → 显示"继续"
+                    pauseBtn.textContent = "▶ 继续";
+                    pauseBtn.disabled = false;
+                } else if (state.done) {
+                    // 已完成
+                    pauseBtn.textContent = "⏸ 暂停";
+                    pauseBtn.disabled = true;
+                } else {
+                    // 未开始
+                    pauseBtn.textContent = "⏸ 暂停";
+                    pauseBtn.disabled = true;
+                }
+            }
+
+            /** 播放温柔的提示音（使用 Web Audio API） */
+            function playTimerSound() {
+                if (isMuted) return;
+                try {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (!AudioCtx) return;
+                    const ctx = new AudioCtx();
+                    // 温柔的三音上行：C5 → E5 → G5，模拟烤箱"叮"声
+                    const notes = [523.25, 659.25, 783.99];
+                    notes.forEach(function (freq, i) {
+                        const osc = ctx.createOscillator();
+                        const gain = ctx.createGain();
+                        osc.connect(gain);
+                        gain.connect(ctx.destination);
+                        osc.frequency.value = freq;
+                        osc.type = "sine";
+                        gain.gain.setValueAtTime(0.25, ctx.currentTime + i * 0.25);
+                        gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + i * 0.25 + 1.2);
+                        osc.start(ctx.currentTime + i * 0.25);
+                        osc.stop(ctx.currentTime + i * 0.25 + 1.2);
+                    });
+                } catch (e) {
+                    // 静默降级
+                }
+            }
+
+            /** 显示计时完成 Toast */
+            function showTimerDoneToast() {
+                if (toastTimerId) clearTimeout(toastTimerId);
+                timerToast.classList.remove("show");
+                void timerToast.offsetWidth; // reflow 重启动画
+                timerToast.classList.add("show");
+                toastTimerId = setTimeout(function () {
+                    timerToast.classList.remove("show");
+                }, 4000);
+            }
+
+            /** 计时器完成处理 */
+            function onTimerDone(timerId) {
+                const state = timerStates[timerId];
+                if (state.done) return;
+                state.done = true;
+                // 停止计时
+                if (state.intervalId !== null) {
+                    clearInterval(state.intervalId);
+                    state.intervalId = null;
+                }
+                // 更新显示
+                const box = document.getElementById("timerBox" + timerId);
+                if (box) { box.classList.remove("running"); box.classList.add("done"); }
+                updatePauseButton(timerId);
+                // 显示完成提示
+                showTimerDoneToast();
+                playTimerSound();
+            }
+
+            function startTimer(timerId) {
+                const state = timerStates[timerId];
+                if (!state || state.intervalId !== null || state.done) return false;
+                state.intervalId = setInterval(function () {
+                    state.elapsed++;
+                    updateTimerDisplay(timerId);
+                    // 倒计时模式：检查是否到达目标时间；秒表模式：不检查
+                    if (state.mode === "countdown" && state.elapsed >= state.targetSeconds && !state.done) {
+                        onTimerDone(timerId);
+                    }
+                }, 1000);
+                const box = document.getElementById("timerBox" + timerId);
+                if (box) { box.classList.add("running"); box.classList.remove("done"); }
+                updatePauseButton(timerId);
+                return true;
+            }
+
+            function pauseTimer(timerId) {
+                const state = timerStates[timerId];
+                if (!state) return;
+                if (state.intervalId !== null) {
+                    clearInterval(state.intervalId);
+                    state.intervalId = null;
+                }
+                const box = document.getElementById("timerBox" + timerId);
+                if (box) box.classList.remove("running");
+                updatePauseButton(timerId);
+            }
+
+            function resetTimer(timerId) {
+                const state = timerStates[timerId];
+                if (!state) return;
+                if (state.intervalId !== null) {
+                    clearInterval(state.intervalId);
+                    state.intervalId = null;
+                }
+                state.elapsed = 0;
+                state.done = false;
+                updateTimerDisplay(timerId);
+                const box = document.getElementById("timerBox" + timerId);
+                if (box) { box.classList.remove("running", "done"); }
+                updatePauseButton(timerId);
+            }
+
+            /** 读取用户设置的目标时间（分钟 → 秒），并立即刷新倒计时显示 */
+            function updateTargetFromInput(timerId) {
+                const input = document.querySelector(`.timer-target-input[data-timer="${timerId}"]`);
+                if (input) {
+                    const val = parseInt(input.value, 10);
+                    if (!isNaN(val) && val > 0) {
+                        var state = timerStates[timerId];
+                        state.targetSeconds = val * 60;
+                        // 计时器不在运行中时，立即刷新显示的倒计时时间
+                        if (!state.intervalId) {
+                            updateTimerDisplay(timerId);
+                        }
+                    }
+                }
+            }
+
+            /** 切换计时器模式（倒计时 ↔ 秒表） */
+            function toggleTimerMode(timerId) {
+                var state = timerStates[timerId];
+                if (!state || state.intervalId !== null) return; // 运行中不可切换
+                var btn = document.querySelector(".timer-mode-btn[data-timer=\"" + timerId + "\"]");
+                var targetRow = document.getElementById("timerTargetRow" + timerId);
+                if (state.mode === "countdown") {
+                    state.mode = "stopwatch";
+                    state.done = false;
+                    state.elapsed = 0;
+                    if (btn) { btn.textContent = "⏱ 秒表"; btn.classList.add("stopwatch-mode"); }
+                    if (targetRow) targetRow.classList.add("hidden-target");
+                } else {
+                    state.mode = "countdown";
+                    state.done = false;
+                    state.elapsed = 0;
+                    updateTargetFromInput(timerId);
+                    if (btn) { btn.textContent = "⏳ 倒计时"; btn.classList.remove("stopwatch-mode"); }
+                    if (targetRow) targetRow.classList.remove("hidden-target");
+                }
+                updateTimerDisplay(timerId);
+                updatePauseButton(timerId);
+                var box = document.getElementById("timerBox" + timerId);
+                if (box) box.classList.remove("running", "done");
+            }
+
+            // 计时器按钮事件委托
+            document.getElementById("timer-section").addEventListener("click", function (e) {
+                var btn = e.target.closest("button");
+                if (!btn) return;
+
+                // 模式切换按钮
+                var modeAction = btn.getAttribute("data-mode-action");
+                if (modeAction === "toggle") {
+                    var tid = parseInt(btn.getAttribute("data-timer"), 10);
+                    if (tid) toggleTimerMode(tid);
+                    return;
+                }
+
+                var timerId = parseInt(btn.getAttribute("data-timer"), 10);
+                var action  = btn.getAttribute("data-action");
+                if (!timerId || !action) return;
+
+                // 操作前先同步目标时间（仅倒计时模式）
+                updateTargetFromInput(timerId);
+
+                var state = timerStates[timerId];
+                if (!state) return;
+
+                switch (action) {
+                    case "start":
+                        if (state.done) { resetTimer(timerId); }
+                        startTimer(timerId);
+                        break;
+                    case "pause":
+                        if (state.intervalId !== null) {
+                            pauseTimer(timerId);
+                        } else if (state.elapsed > 0 && !state.done) {
+                            startTimer(timerId);
+                        }
+                        break;
+                    case "reset":
+                        resetTimer(timerId);
+                        break;
+                }
+            });
+
+            // 目标时间输入变化时更新
+            document.getElementById("timer-section").addEventListener("input", function (e) {
+                const input = e.target.closest(".timer-target-input");
+                if (!input) return;
+                const timerId = parseInt(input.getAttribute("data-timer"), 10);
+                if (timerId) updateTargetFromInput(timerId);
+            });
+
+            // 静音按钮
+            btnMute.addEventListener("click", function () {
+                isMuted = !isMuted;
+                if (isMuted) {
+                    btnMute.textContent = "🔇 提示音已静音";
+                    btnMute.classList.add("muted");
+                } else {
+                    btnMute.textContent = "🔊 提示音已开启";
+                    btnMute.classList.remove("muted");
+                }
+            });
+
+            // 初始化计时器显示和按钮
+            for (let i = 1; i <= 3; i++) {
+                updateTimerDisplay(i);
+                updatePauseButton(i);
+                updateTargetFromInput(i);
+            }
+
+            /* ==========================================================
+               5. AI 面包配方搜索 — DeepSeek API + 内置配方库
+               ========================================================== */
+            const DEEPSEEK_API_KEY_STORAGE = "bakery_deepseek_api_key";
+            const DEEPSEEK_API_URL = "https://api.deepseek.com/chat/completions";
+
+            function getDeepSeekApiKey() {
+                try { return localStorage.getItem(DEEPSEEK_API_KEY_STORAGE) || ""; }
+                catch (e) { return ""; }
+            }
+            function saveDeepSeekApiKey(key) {
+                try { localStorage.setItem(DEEPSEEK_API_KEY_STORAGE, key); }
+                catch (e) { console.warn("保存API Key失败"); }
+            }
+            const BREAD_RECIPE_DB = [
+                {
+                    id: "db-toast",
+                    name: "经典吐司",
+                    emoji: "🍞",
+                    category: "主食面包",
+                    keywords: ["吐司", "toast", "白吐司", "切片面包", "三明治面包", "山形吐司"],
+                    ingredients: [
+                        { name: "高筋面粉", amount: "300g" },
+                        { name: "温水（约35℃）", amount: "180g" },
+                        { name: "细砂糖", amount: "30g" },
+                        { name: "耐高糖酵母", amount: "4g" },
+                        { name: "无盐黄油（软化）", amount: "25g" },
+                        { name: "食盐", amount: "3g" },
+                        { name: "奶粉（可选）", amount: "15g" },
+                    ],
+                    steps: [
+                        "将高筋面粉、细砂糖、食盐、奶粉混合均匀，酵母用少量温水（约35℃）化开静置5分钟激活。",
+                        "将酵母水倒入面粉中，分次加入剩余温水，边加边搅拌成絮状，然后揉成光滑面团（约10-15分钟）。",
+                        "加入软化黄油，继续揉面至能拉出均匀透光薄膜（手套膜阶段），约需15-20分钟。",
+                        "将面团滚圆放入盆中，盖保鲜膜，在温暖处（28-32℃）进行第一次发酵，约60分钟，至面团2倍大。",
+                        "取出面团轻拍排气，分割成3等份（每份约180g），滚圆后盖保鲜膜松弛15分钟。",
+                        "取一份面团擀成牛舌状，自上而下卷起，依次放入吐司模具中。",
+                        "在温暖湿润处（35-38℃）进行第二次发酵，约40分钟，至模具8分满。",
+                        "烤箱提前预热至上下火180℃，放入吐司模具，烘烤约35分钟。出炉后立即脱模，在烤网上彻底冷却。",
+                    ],
+                    ovenTemp: "上下火 180℃",
+                    bakeTime: "约 35 分钟",
+                    fermentation: "一发约 60 分钟 / 二发约 40 分钟",
+                    tips: "出炉后轻敲模具底部，听到空洞声即为熟透；若上色过快可在表面盖锡纸。",
+                },
+                {
+                    id: "db-croissant",
+                    name: "牛角包（可颂）",
+                    emoji: "🥐",
+                    category: "酥皮面包",
+                    keywords: ["牛角包", "可颂", "croissant", "羊角包", "法式可颂", "酥皮面包"],
+                    ingredients: [
+                        { name: "高筋面粉", amount: "250g" },
+                        { name: "低筋面粉", amount: "50g" },
+                        { name: "温水", amount: "150g" },
+                        { name: "细砂糖", amount: "30g" },
+                        { name: "耐高糖酵母", amount: "5g" },
+                        { name: "无盐黄油（面团用）", amount: "20g" },
+                        { name: "食盐", amount: "5g" },
+                        { name: "片状黄油（折叠用）", amount: "150g" },
+                        { name: "全蛋液（刷表面）", amount: "适量" },
+                    ],
+                    steps: [
+                        "将除片状黄油外的所有材料混合，揉成光滑面团（不需出膜），盖保鲜膜冷藏松弛30分钟。",
+                        "片状黄油放在油纸中，用擀面杖敲打并擀成15×15cm的正方形薄片，冷藏备用。",
+                        "将松弛好的面团擀成约30×30cm正方形，将黄油片以45°角放在面团中央，将面团四角向内折叠，完全包裹黄油并捏紧接缝。",
+                        "用擀面杖沿一个方向轻轻擀开，擀成长约60cm、宽约25cm的长方形，进行一次「四折」（将一端折至1/3处，另一端折盖其上）。",
+                        "将面团旋转90°，再次擀开成长方形，进行一次「三折」（两端分别向中间折叠，再对折）。用保鲜膜包裹，冷藏松弛30分钟。",
+                        "取出面团再次擀开，进行第二次「三折」，冷藏松弛至少2小时（或过夜）。",
+                        "将面团擀成约60×30cm、厚度约4mm的长方形，切去边缘不规则部分，分割成底边约8cm、高约20cm的等腰三角形。",
+                        "在每个三角形底边中央切一小口，从底边向尖端卷起，尖端压在底部，弯成月牙形。",
+                        "在温暖湿润处（25-28℃）进行最终发酵，约90-120分钟，至体积明显变大、层次分明。",
+                        "表面刷全蛋液，烤箱预热至上下火200℃，烘烤约15-18分钟，至表面金黄酥脆。",
+                    ],
+                    ovenTemp: "上下火 200℃",
+                    bakeTime: "约 15-18 分钟",
+                    fermentation: "最终发酵约 90-120 分钟",
+                    tips: "折叠用黄油与面团软硬度要一致；每次折叠后务必冷藏松弛，否则黄油会漏出；开酥期间如果面团回缩严重，冷藏15分钟再继续。",
+                },
+                {
+                    id: "db-soft-euro",
+                    name: "软欧包",
+                    emoji: "🥖",
+                    category: "欧式面包",
+                    keywords: ["软欧包", "欧包", "欧式面包", "软式欧包", "法式软包"],
+                    ingredients: [
+                        { name: "高筋面粉", amount: "280g" },
+                        { name: "温水", amount: "170g" },
+                        { name: "细砂糖", amount: "20g" },
+                        { name: "耐高糖酵母", amount: "3.5g" },
+                        { name: "无盐黄油（软化）", amount: "20g" },
+                        { name: "食盐", amount: "3g" },
+                        { name: "麦芽精（可选）", amount: "2g" },
+                    ],
+                    steps: [
+                        "将高筋面粉、细砂糖、食盐混合均匀，酵母用少量温水化开激活。",
+                        "将酵母水倒入面粉中，分次加入剩余温水，揉成光滑面团后加入软化黄油，揉至扩展阶段（可拉出较薄但不完美的膜）。",
+                        "将面团滚圆放入盆中，盖保鲜膜，28-32℃一发约70分钟，至2倍大。",
+                        "取出面团轻拍排气，分割成2等份，滚圆后盖保鲜膜松弛20分钟。",
+                        "将面团整形成橄榄形或圆形，表面喷水，可选蘸上燕麦片或面粉装饰，放在烤盘上。",
+                        "35-38℃二发约35分钟，至体积明显膨胀。",
+                        "烤箱预热至上下火190℃，在烤箱底层放一盘热水产生蒸汽，放入面团烘烤约28分钟。",
+                        "前10分钟有蒸汽辅助可让表皮更脆，之后取出水盘继续烘烤至上色满意。",
+                    ],
+                    ovenTemp: "上下火 190℃（蒸汽辅助）",
+                    bakeTime: "约 28 分钟",
+                    fermentation: "一发约 70 分钟 / 二发约 35 分钟",
+                    tips: "蒸汽是欧包外脆内软的关键，如果没有蒸汽功能，可在烤箱底部放热水盘或在面团入炉时向烤箱内壁喷水。",
+                },
+                {
+                    id: "db-donut",
+                    name: "甜甜圈",
+                    emoji: "🍩",
+                    category: "油炸面包",
+                    keywords: ["甜甜圈", "donut", "doughnut", "炸面包", "糖圈", "甜甜圈面包"],
+                    ingredients: [
+                        { name: "高筋面粉", amount: "250g" },
+                        { name: "温牛奶", amount: "120g" },
+                        { name: "鸡蛋", amount: "1个（约50g）" },
+                        { name: "细砂糖", amount: "40g" },
+                        { name: "耐高糖酵母", amount: "4g" },
+                        { name: "无盐黄油（软化）", amount: "30g" },
+                        { name: "食盐", amount: "2g" },
+                        { name: "食用油（油炸用）", amount: "适量" },
+                        { name: "糖粉/细砂糖（装饰用）", amount: "适量" },
+                    ],
+                    steps: [
+                        "温牛奶中加入酵母和一小撮糖，静置5分钟至起泡激活。",
+                        "高筋面粉、细砂糖、食盐混合均匀，加入鸡蛋和酵母牛奶液，揉成团后加入软化黄油，揉至光滑（不需出膜）。",
+                        "面团滚圆盖保鲜膜，28-30℃一发约60分钟，至2倍大。",
+                        "取出排气，擀成约1cm厚的面片，用甜甜圈模具或大小两个圆形模具切出环形（中间小孔保留）。",
+                        "将切好的生坯放在铺了油纸的烤盘上，盖保鲜膜，30-35℃二发约30分钟，至明显膨胀。",
+                        "锅中倒入足量食用油，加热至170-175℃（放入筷子冒小泡即可）。",
+                        "将发酵好的甜甜圈生坯轻轻放入油锅，每面炸约60-90秒，至金黄后翻面，两面炸至均匀上色。",
+                        "捞出沥油，趁热在表面裹上细砂糖或糖粉即可。",
+                    ],
+                    ovenTemp: "油炸 170-175℃（非烤箱）",
+                    bakeTime: "每面约 60-90 秒",
+                    fermentation: "一发约 60 分钟 / 二发约 30 分钟",
+                    tips: "油温控制是关键——太低吸油多、口感油腻，太高外面焦里面不熟；可用温度计监测，保持170-175℃最稳定。",
+                },
+                {
+                    id: "db-dinner-roll",
+                    name: "黄油餐包",
+                    emoji: "🥯",
+                    category: "主食面包",
+                    keywords: ["餐包", "dinner roll", "黄油餐包", "小餐包", "牛奶餐包", "面包卷"],
+                    ingredients: [
+                        { name: "高筋面粉", amount: "260g" },
+                        { name: "温牛奶", amount: "150g" },
+                        { name: "鸡蛋", amount: "1个（约50g）" },
+                        { name: "细砂糖", amount: "35g" },
+                        { name: "耐高糖酵母", amount: "3.5g" },
+                        { name: "无盐黄油（软化）", amount: "30g" },
+                        { name: "食盐", amount: "2.5g" },
+                        { name: "全蛋液（刷表面）", amount: "适量" },
+                    ],
+                    steps: [
+                        "温牛奶中加入酵母和一撮糖，静置5分钟激活。",
+                        "高筋面粉、细砂糖、食盐混合，加入鸡蛋和酵母牛奶液揉成团，加入软化黄油揉至扩展阶段（光滑有弹性）。",
+                        "面团滚圆盖保鲜膜，28-32℃一发约55分钟，至2倍大。",
+                        "取出排气，分割成9等份（每份约55g），滚圆后放入方形烤盘中，每个之间留一定间距。",
+                        "35-38℃二发约35分钟，至面团膨胀到相互接触。",
+                        "表面刷全蛋液，烤箱预热至上下火180℃，烘烤约18-20分钟，至表面金黄。",
+                        "出炉后趁热在表面刷一层融化黄油，更增香味与光泽。",
+                    ],
+                    ovenTemp: "上下火 180℃",
+                    bakeTime: "约 18-20 分钟",
+                    fermentation: "一发约 55 分钟 / 二发约 35 分钟",
+                    tips: "餐包之间摆放紧密一些，烤好后会连在一起，撕开时特别柔软。喜欢更软的口感可用部分低筋面粉替代高筋面粉（约30g）。",
+                },
+                {
+                    id: "db-bagel",
+                    name: "贝果",
+                    emoji: "🥯",
+                    category: "嚼劲面包",
+                    keywords: ["贝果", "bagel", "百吉饼", "纽约贝果", "水煮面包"],
+                    ingredients: [
+                        { name: "高筋面粉", amount: "280g" },
+                        { name: "温水", amount: "160g" },
+                        { name: "细砂糖（面团用）", amount: "12g" },
+                        { name: "耐高糖酵母", amount: "3g" },
+                        { name: "无盐黄油（软化）", amount: "8g" },
+                        { name: "食盐", amount: "5g" },
+                        { name: "蜂蜜/麦芽糖（煮面用）", amount: "30g" },
+                        { name: "水（煮面用）", amount: "约1.5L" },
+                    ],
+                    steps: [
+                        "温水加入酵母和一小撮糖，静置5分钟激活。",
+                        "高筋面粉、细砂糖、食盐混合均匀，加入酵母水揉成团，加入软化黄油继续揉面10-12分钟，至面团光滑有弹性（贝果面团偏硬，不需出膜）。",
+                        "面团滚圆盖保鲜膜，28℃一发约50分钟，至1.5倍大即可（不要发太大，保持嚼劲）。",
+                        "取出排气，分割成6等份（每份约75g），滚圆后盖保鲜膜松弛10分钟。",
+                        "取一份面团擀成椭圆形，从长边卷起并搓成约20cm的长条，将一端压扁成扇形，包住另一端捏紧封口，形成圆环状。",
+                        "将整形好的贝果放在铺了油纸的烤盘上，每个下面垫一小张油纸方便移动。",
+                        "30-32℃二发约25分钟（不要发太足，约1.5倍即可）。",
+                        "大锅中烧开约1.5L水，加入蜂蜜/麦芽糖搅匀，转中小火保持微沸（约90-95℃）。",
+                        "将贝果连同油纸一起放入水中，撕掉油纸，每面煮30-40秒，捞出沥干放在烤盘上。",
+                        "烤箱预热至上下火200℃，烘烤约18分钟，至表面均匀上色。",
+                    ],
+                    ovenTemp: "上下火 200℃",
+                    bakeTime: "约 18 分钟",
+                    fermentation: "一发约 50 分钟 / 二发约 25 分钟",
+                    tips: "水煮是贝果形成独特嚼劲和光泽表皮的关键步骤，不要省略；煮面水中的糖分让表皮更容易上色；煮的时间越长表皮越厚越有嚼劲。",
+                },
+                {
+                    id: "db-cinnamon-roll",
+                    name: "肉桂卷",
+                    emoji: "🫚",
+                    category: "甜面包",
+                    keywords: ["肉桂卷", "cinnamon roll", "肉桂面包", "肉桂", "甜面包卷"],
+                    ingredients: [
+                        { name: "高筋面粉", amount: "280g" },
+                        { name: "温牛奶", amount: "140g" },
+                        { name: "鸡蛋", amount: "1个（约50g）" },
+                        { name: "细砂糖（面团用）", amount: "35g" },
+                        { name: "耐高糖酵母", amount: "4g" },
+                        { name: "无盐黄油（软化）", amount: "35g" },
+                        { name: "食盐", amount: "2g" },
+                        { name: "红糖（内馅用）", amount: "60g" },
+                        { name: "肉桂粉（内馅用）", amount: "8g" },
+                        { name: "黄油（内馅用，软化）", amount: "30g" },
+                        { name: "糖粉（淋面用）", amount: "60g" },
+                        { name: "牛奶（淋面用）", amount: "10-15g" },
+                    ],
+                    steps: [
+                        "温牛奶中加入酵母和一小撮糖，静置5分钟激活。",
+                        "高筋面粉、细砂糖、食盐混合，加入鸡蛋和酵母牛奶液揉成团，加入软化黄油揉至光滑扩展阶段。",
+                        "面团滚圆盖保鲜膜，28-30℃一发约60分钟，至2倍大。",
+                        "将红糖和肉桂粉混合均匀，内馅黄油软化备用。",
+                        "取出面团排气，擀成约30×40cm的长方形面片，均匀涂抹一层软化黄油，撒上红糖肉桂粉混合物。",
+                        "从长边将面片紧密卷起，收口处捏紧朝下，用刀切成9-10等份（每份约2.5-3cm宽）。",
+                        "将切好的肉桂卷切面朝上放入烤盘，每个留间距。30-35℃二发约30-35分钟，至明显膨胀。",
+                        "烤箱预热至上下火180℃，烘烤约22-25分钟，至表面金黄。",
+                        "将糖粉和牛奶搅拌成浓稠的糖霜，趁热淋在出炉的肉桂卷上。",
+                    ],
+                    ovenTemp: "上下火 180℃",
+                    bakeTime: "约 22-25 分钟",
+                    fermentation: "一发约 60 分钟 / 二发约 30-35 分钟",
+                    tips: "切肉桂卷时用牙线或细线比用刀更干净利落；烤制时肉桂卷之间留足间距，否则膨胀后会挤在一起；糖霜的浓稠度通过牛奶量调节。",
+                },
+                {
+                    id: "db-pineapple-bun",
+                    name: "菠萝包",
+                    emoji: "🍍",
+                    category: "甜面包",
+                    keywords: ["菠萝包", "菠萝面包", "港式菠萝包", "酥皮面包", "冰火菠萝油"],
+                    ingredients: [
+                        { name: "高筋面粉（面团用）", amount: "250g" },
+                        { name: "温牛奶（面团用）", amount: "130g" },
+                        { name: "鸡蛋（面团用）", amount: "半个（约25g）" },
+                        { name: "细砂糖（面团用）", amount: "30g" },
+                        { name: "耐高糖酵母", amount: "3.5g" },
+                        { name: "无盐黄油（面团用，软化）", amount: "20g" },
+                        { name: "食盐（面团用）", amount: "2g" },
+                        { name: "低筋面粉（酥皮用）", amount: "100g" },
+                        { name: "黄油（酥皮用，软化）", amount: "50g" },
+                        { name: "糖粉（酥皮用）", amount: "50g" },
+                        { name: "蛋黄（酥皮用）", amount: "1个" },
+                        { name: "奶粉（酥皮用）", amount: "10g" },
+                    ],
+                    steps: [
+                        "【面团】温牛奶中加入酵母和一小撮糖，静置5分钟激活。",
+                        "高筋面粉、细砂糖、食盐混合，加入鸡蛋和酵母牛奶液揉成团，加入软化黄油揉至光滑扩展阶段。盖保鲜膜28-30℃一发约60分钟。",
+                        "【酥皮】软化黄油加糖粉搅打至蓬松发白，加入蛋黄搅匀，筛入低筋面粉和奶粉，翻拌成团后用保鲜膜包好冷藏20分钟。",
+                        "发好的面团排气分割成8等份（每份约55g），滚圆松弛10分钟。",
+                        "酥皮面团也分成8等份，每份擀成薄圆片（直径约10cm），盖在面团上并包裹住表面，用刀背在酥皮上划出菱形花纹。",
+                        "将菠萝包放在烤盘上，35-38℃二发约30-35分钟，至体积膨胀。",
+                        "表面刷蛋液（可选），烤箱预热至上下火180℃，烘烤约18-22分钟，至酥皮金黄酥脆。",
+                    ],
+                    ovenTemp: "上下火 180℃",
+                    bakeTime: "约 18-22 分钟",
+                    fermentation: "一发约 60 分钟 / 二发约 30-35 分钟",
+                    tips: "酥皮要完全包裹面团表面，花纹不要划太深否则裂开露出面团；出炉后趁热夹一片冰黄油就是经典「冰火菠萝油」。",
+                },
+            ];
+
+            /** 搜索结果容器与元素 */
+            const searchInput       = document.getElementById("searchInput");
+            const btnSearch        = document.getElementById("btnSearch");
+            const searchResultsArea = document.getElementById("searchResultsArea");
+            const searchInitialHint = document.getElementById("searchInitialHint");
+            const searchQuickTags   = document.getElementById("searchQuickTags");
+
+            /** 模糊匹配搜索 */
+            function searchBreadRecipes(query) {
+                if (!query || !query.trim()) return [];
+                const q = query.trim().toLowerCase();
+                const results = [];
+                for (const recipe of BREAD_RECIPE_DB) {
+                    // 匹配名称
+                    if (recipe.name.toLowerCase().includes(q)) {
+                        results.push({ recipe, score: 10 });
+                        continue;
+                    }
+                    // 匹配关键词
+                    for (const kw of recipe.keywords) {
+                        if (kw.toLowerCase().includes(q)) {
+                            results.push({ recipe, score: 8 });
+                            break;
+                        }
+                    }
+                    if (results.length > 0 && results[results.length - 1].recipe === recipe) continue;
+                    // 匹配分类
+                    if (recipe.category.toLowerCase().includes(q)) {
+                        results.push({ recipe, score: 5 });
+                        continue;
+                    }
+                    // 匹配食材名称
+                    for (const ing of recipe.ingredients) {
+                        if (ing.name.toLowerCase().includes(q)) {
+                            results.push({ recipe, score: 3 });
+                            break;
+                        }
+                    }
+                }
+                // 按匹配分数降序排列
+                results.sort((a, b) => b.score - a.score);
+                return results.map(r => r.recipe);
+            }
+
+            /** 渲染搜索结果 */
+            function renderSearchResults(recipes) {
+                searchResultsArea.innerHTML = "";
+                // 隐藏初始提示
+                if (searchInitialHint) searchInitialHint.style.display = "none";
+
+                if (recipes.length === 0) {
+                    searchResultsArea.innerHTML =
+                        `<div class="search-no-result">` +
+                        `<span class="no-result-emoji">🔍</span>` +
+                        `<p class="no-result-text">没有找到匹配的面包配方</p>` +
+                        `<p class="no-result-hint">试试搜索：吐司、牛角包、软欧包、甜甜圈、餐包、贝果、肉桂卷、菠萝包</p>` +
+                        `</div>`;
+                    return;
+                }
+
+                // 结果统计
+                const statsEl = document.createElement("div");
+                statsEl.classList.add("search-stats");
+                const hasAI = recipes.some(function(r) { return r.fromAI; });
+                statsEl.innerHTML = `共找到 <strong>${recipes.length}</strong> 个匹配配方` +
+                    (hasAI ? ` <span style="color:#6B5CE0;font-weight:700;">🤖 AI 智能生成</span>` : ``);
+                searchResultsArea.appendChild(statsEl);
+
+                for (const recipe of recipes) {
+                    const card = document.createElement("div");
+                    card.classList.add("search-result-card");
+
+                    // 头部
+                    let html =
+                        `<div class="result-header">` +
+                        `<span class="result-emoji">${escapeHTML(recipe.emoji)}</span>` +
+                        `<div>` +
+                        `<div class="result-name">${escapeHTML(recipe.name)}</div>` +
+                        `<span class="result-category">${escapeHTML(recipe.category)}</span>` +
+                        (recipe.fromAI ? `<span class="result-ai-badge">🤖 AI 生成</span>` : ``) +
+                        `</div></div>`;
+
+                    // 食材
+                    html += `<div class="result-section"><h4><span class="section-dot"></span>🧾 全部食材及克重</h4><div class="ingredient-grid">`;
+                    for (const ing of recipe.ingredients) {
+                        html +=
+                            `<div class="ingredient-item">` +
+                            `<span class="ing-name">${escapeHTML(ing.name)}</span>` +
+                            `<span class="ing-amount">${escapeHTML(ing.amount)}</span>` +
+                            `</div>`;
+                    }
+                    html += `</div></div>`;
+
+                    // 步骤
+                    html += `<div class="result-section"><h4><span class="section-dot"></span>📝 详细制作步骤</h4><ol class="step-list">`;
+                    for (let si = 0; si < recipe.steps.length; si++) {
+                        html +=
+                            `<li>` +
+                            `<span class="step-num">${si + 1}</span>` +
+                            `<span class="step-text">${escapeHTML(recipe.steps[si])}</span>` +
+                            `</li>`;
+                    }
+                    html += `</ol></div>`;
+
+                    // 烘焙参数
+                    html += `<div class="result-section"><h4><span class="section-dot"></span>🌡️ 参考烘烤温度与时长</h4><div class="bake-params">`;
+                    html +=
+                        `<div class="bake-param-card">` +
+                        `<span class="param-icon">🔥</span>` +
+                        `<div class="param-label">烘烤温度</div>` +
+                        `<div class="param-value">${escapeHTML(recipe.ovenTemp)}</div>` +
+                        `</div>`;
+                    html +=
+                        `<div class="bake-param-card">` +
+                        `<span class="param-icon">⏱️</span>` +
+                        `<div class="param-label">烘烤时长</div>` +
+                        `<div class="param-value">${escapeHTML(recipe.bakeTime)}</div>` +
+                        `</div>`;
+                    html +=
+                        `<div class="bake-param-card">` +
+                        `<span class="param-icon">🫧</span>` +
+                        `<div class="param-label">发酵时长</div>` +
+                        `<div class="param-value">${escapeHTML(recipe.fermentation)}</div>` +
+                        `</div>`;
+                    html += `</div></div>`;
+
+                    // 小贴士
+                    if (recipe.tips) {
+                        html +=
+                            `<div class="result-section">` +
+                            `<h4><span class="section-dot"></span>💡 烘焙小窍门</h4>` +
+                            `<p style="font-size:14px;color:var(--text-dark);line-height:1.8;background:var(--soft-yellow);border-radius:var(--radius-md);padding:12px 16px;">${escapeHTML(recipe.tips)}</p>` +
+                            `</div>`;
+                    }
+
+                    // 检查该食谱是否已收藏
+                    const userRecipes = loadUserRecipes();
+                    let isAlreadySaved = false;
+                    for (let ur = 0; ur < userRecipes.length; ur++) {
+                        if (userRecipes[ur].name === recipe.name) {
+                            isAlreadySaved = true;
+                            break;
+                        }
+                    }
+
+                    // 按钮区：应用到计算器 + 收藏/取消收藏
+                    html +=
+                        `<div class="btn-save-recipe-wrap" style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">` +
+                        `<button class="btn-apply-calculator" data-recipe-name="${escapeHTML(recipe.name)}" data-recipe-json="${encodeURIComponent(JSON.stringify(recipe))}">` +
+                        `📊 应用到计算器` +
+                        `</button>` +
+                        (isAlreadySaved
+                            ? `<button class="btn-remove-favorite" data-recipe-name="${escapeHTML(recipe.name)}" data-recipe-json="${encodeURIComponent(JSON.stringify(recipe))}">` +
+                              `💔 取消收藏` +
+                              `</button>`
+                            : `<button class="btn-save-recipe" data-recipe-name="${escapeHTML(recipe.name)}" data-recipe-json="${encodeURIComponent(JSON.stringify(recipe))}">` +
+                              `💾 收藏到我的食谱` +
+                              `</button>`) +
+                        `</div>`;
+
+                    card.innerHTML = html;
+                    searchResultsArea.appendChild(card);
+                }
+
+                // 滚动到第一个结果
+                if (recipes.length > 0) {
+                    searchResultsArea.scrollIntoView({ behavior: "smooth", block: "start" });
+                }
+            }
+
+            /** 将搜索配方格式转换为用户食谱格式并保存 */
+            function saveRecipeToMyCollection(recipeData) {
+                // 将食材数组转为字符串
+                var ingredientsStr = "";
+                if (Array.isArray(recipeData.ingredients)) {
+                    ingredientsStr = recipeData.ingredients.map(function(ing) {
+                        return ing.name + " " + ing.amount;
+                    }).join("、");
+                } else if (typeof recipeData.ingredients === "string") {
+                    ingredientsStr = recipeData.ingredients;
+                }
+
+                // 如果有步骤，追加到食材后面（用分隔线标识）
+                if (recipeData.steps && recipeData.steps.length > 0) {
+                    var stepsPreview = recipeData.steps.map(function(s, i) {
+                        return (i + 1) + ". " + s;
+                    }).join(" ");
+                    // 截断过长的步骤（最多150字预览）
+                    if (stepsPreview.length > 150) {
+                        stepsPreview = stepsPreview.substring(0, 150) + "…";
+                    }
+                    if (ingredientsStr) ingredientsStr += "\n\n📝 步骤：" + stepsPreview;
+                    else ingredientsStr = "📝 步骤：" + stepsPreview;
+                }
+
+                // 生成标签
+                var tags = [];
+                if (recipeData.category) {
+                    tags.push("#" + recipeData.category.replace(/面包/g, ""));
+                }
+                if (recipeData.fromAI) {
+                    tags.push("#AI推荐");
+                }
+
+                // 拼接发酵与烘烤信息
+                var fermentation = recipeData.fermentation || "";
+                if (recipeData.tips && fermentation.indexOf(recipeData.tips) === -1) {
+                    if (fermentation) fermentation += " ｜ 💡 " + recipeData.tips;
+                    else fermentation = "💡 " + recipeData.tips;
+                }
+
+                var newRecipe = {
+                    id: "user-" + Date.now(),
+                    name: recipeData.name || "未命名面包",
+                    emoji: recipeData.emoji || "🍞",
+                    ingredients: ingredientsStr,
+                    ovenTemp: recipeData.ovenTemp || "",
+                    fermentation: fermentation,
+                    bakeTime: recipeData.bakeTime || "",
+                    tags: tags,
+                };
+
+                // 查重：同名食谱不重复添加
+                var userRecipes = loadUserRecipes();
+                for (var i = 0; i < userRecipes.length; i++) {
+                    if (userRecipes[i].name === newRecipe.name) {
+                        return { success: false, reason: "exists" };
+                    }
+                }
+
+                userRecipes.push(newRecipe);
+                saveUserRecipes(userRecipes);
+                renderAllRecipes();
+                return { success: true };
+            }
+
+            /** 删除已收藏的食谱（按名称匹配） */
+            function removeRecipeByName(recipeName) {
+                var userRecipes = loadUserRecipes();
+                var updated = userRecipes.filter(function(r) { return r.name !== recipeName; });
+                if (updated.length === userRecipes.length) return false;
+                saveUserRecipes(updated);
+                renderAllRecipes();
+                return true;
+            }
+
+            /** 将搜索结果的食材解析并填充到计算器中（包含所有食材） */
+            function applyRecipeToCalculator(recipeData) {
+                if (!recipeData.ingredients || !Array.isArray(recipeData.ingredients)) return;
+
+                // 从 amount 字符串中提取数值
+                function parseAmount(amountStr) {
+                    if (!amountStr) return 0;
+                    var match = amountStr.match(/(\d+\.?\d*)/);
+                    if (match) return parseFloat(match[1]);
+                    return 0;
+                }
+
+                // 判断单位
+                function guessUnit(amountStr) {
+                    if (!amountStr) return "g";
+                    var s = amountStr.toLowerCase();
+                    if (s.includes("个") || s.includes("只")) return "个";
+                    if (s.includes("ml") || s.includes("毫升")) return "ml";
+                    if (s.includes("l") && !s.includes("ml")) return "L";
+                    if (s.includes("适量") || s.includes("少许")) return "—";
+                    return "g";
+                }
+
+                // 精简食材名称：去掉括号内的用途说明，保留核心名称
+                function simplifyName(name) {
+                    // 去掉中文括号内容（如"（面团用）""（软化）"等）
+                    var cleaned = name.replace(/（[^）]*）/g, "").replace(/\([^)]*\)/g, "");
+                    return cleaned.trim();
+                }
+
+                // 解析所有食材并聚合同名项
+                var ingredientMap = {};
+                for (var i = 0; i < recipeData.ingredients.length; i++) {
+                    var ing = recipeData.ingredients[i];
+                    var coreName = simplifyName(ing.name);
+                    var amount = parseAmount(ing.amount);
+                    var unit = guessUnit(ing.amount);
+
+                    if (coreName && amount >= 0) {
+                        if (ingredientMap[coreName]) {
+                            // 同名食材累加
+                            ingredientMap[coreName].amount += amount;
+                        } else {
+                            ingredientMap[coreName] = {
+                                name: coreName,
+                                amount: amount,
+                                unit: unit,
+                            };
+                        }
+                    }
+                }
+
+                // 转为数组并排序（有数值的排在前面）
+                var ingredientList = [];
+                for (var key in ingredientMap) {
+                    if (ingredientMap.hasOwnProperty(key)) {
+                        ingredientList.push(ingredientMap[key]);
+                    }
+                }
+                ingredientList.sort(function(a, b) {
+                    if (a.amount > 0 && b.amount === 0) return -1;
+                    if (a.amount === 0 && b.amount > 0) return 1;
+                    return 0;
+                });
+
+                // 赋予动态ID
+                var dynamicIngredients = [];
+                for (var j = 0; j < ingredientList.length; j++) {
+                    dynamicIngredients.push({
+                        id: "dyn_" + j,
+                        name: ingredientList[j].name,
+                        amount: ingredientList[j].amount,
+                        unit: ingredientList[j].unit,
+                    });
+                }
+
+                // 如果没有解析出任何食材，回退到默认
+                if (dynamicIngredients.length === 0) {
+                    dynamicIngredients = DEFAULT_INGREDIENTS.map(function(d) {
+                        return { id: d.id, name: d.name, amount: d.amount, unit: d.unit };
+                    });
+                }
+
+                // 渲染动态字段
+                renderIngredientFields(dynamicIngredients);
+                inputOriginalServings.value = 1;
+                inputTargetServings.value = 2;
+                resultTableWrap.style.display = "none";
+                resultTableBody.innerHTML = "";
+
+                // 滚动到计算器区域
+                document.getElementById("calculator-section").scrollIntoView({ behavior: "smooth", block: "start" });
+            }
+
+            // 搜索结果区按钮事件委托
+            searchResultsArea.addEventListener("click", function (e) {
+                // === 收藏按钮 ===
+                var saveBtn = e.target.closest(".btn-save-recipe");
+                if (saveBtn && !saveBtn.classList.contains("saved") && !saveBtn.classList.contains("already-exists")) {
+                    var recipeJson = saveBtn.getAttribute("data-recipe-json");
+                    if (!recipeJson) return;
+                    try {
+                        var recipeData = JSON.parse(decodeURIComponent(recipeJson));
+                        var result = saveRecipeToMyCollection(recipeData);
+                        if (result.success) {
+                            saveBtn.textContent = "✅ 已收藏";
+                            saveBtn.classList.add("saved");
+                            // 替换为取消收藏按钮
+                            setTimeout(function () {
+                                var wrap = saveBtn.parentElement;
+                                if (wrap) {
+                                    saveBtn.outerHTML = `<button class="btn-remove-favorite" data-recipe-name="${escapeHTML(recipeData.name)}" data-recipe-json="${recipeJson}">💔 取消收藏</button>`;
+                                }
+                                document.getElementById("recipe-section").scrollIntoView({ behavior: "smooth", block: "start" });
+                            }, 400);
+                        } else if (result.reason === "exists") {
+                            saveBtn.textContent = "📋 已在食谱中";
+                            saveBtn.classList.add("already-exists");
+                        }
+                    } catch (err) {
+                        console.warn("收藏食谱失败：", err);
+                        alert("⚠️ 收藏失败，请重试");
+                    }
+                    return;
+                }
+
+                // === 取消收藏按钮 ===
+                var removeBtn = e.target.closest(".btn-remove-favorite");
+                if (removeBtn) {
+                    var removeName = removeBtn.getAttribute("data-recipe-name");
+                    var removeJson = removeBtn.getAttribute("data-recipe-json");
+                    if (!removeName) return;
+                    var confirmed = confirm("确定要取消收藏「" + removeName + "」吗？");
+                    if (!confirmed) return;
+                    if (removeRecipeByName(removeName)) {
+                        // 将按钮替换回可用的收藏按钮
+                        removeBtn.outerHTML = `<button class="btn-save-recipe" data-recipe-name="${escapeHTML(removeName)}" data-recipe-json="${removeJson || ''}">💾 收藏到我的食谱</button>`;
+                    }
+                    return;
+                }
+
+                // === 应用到计算器按钮 ===
+                var applyBtn = e.target.closest(".btn-apply-calculator");
+                if (applyBtn) {
+                    var applyJson = applyBtn.getAttribute("data-recipe-json");
+                    if (!applyJson) return;
+                    try {
+                        var applyData = JSON.parse(decodeURIComponent(applyJson));
+                        applyRecipeToCalculator(applyData);
+                        // 视觉反馈
+                        applyBtn.textContent = "✅ 已应用";
+                        applyBtn.classList.add("applied");
+                        setTimeout(function () {
+                            applyBtn.textContent = "📊 应用到计算器";
+                            applyBtn.classList.remove("applied");
+                        }, 2000);
+                    } catch (err) {
+                        console.warn("应用食谱到计算器失败：", err);
+                        alert("⚠️ 应用失败，请重试");
+                    }
+                    return;
+                }
+            });
+
+            /** 显示加载状态 */
+            function showSearchLoading(query) {
+                searchResultsArea.innerHTML =
+                    `<div class="search-initial-hint" style="padding:40px 20px;">` +
+                    `<span class="hint-emoji" style="animation: breadBreathe 1s ease-in-out infinite;">🤖</span>` +
+                    `<p class="hint-text">正在通过 AI 为你搜索「${escapeHTML(query)}」的配方...</p>` +
+                    `<p style="font-size:12px;color:#C9A96E;margin-top:6px;">DeepSeek AI 正在生成详细配方，请稍候</p>` +
+                    `</div>`;
+                searchResultsArea.scrollIntoView({ behavior: "smooth", block: "start" });
+            }
+
+            /** 显示错误状态 */
+            function showSearchError(query, message) {
+                searchResultsArea.innerHTML =
+                    `<div class="search-no-result">` +
+                    `<span class="no-result-emoji">⚠️</span>` +
+                    `<p class="no-result-text">AI 搜索失败</p>` +
+                    `<p class="no-result-hint">${escapeHTML(message)}</p>` +
+                    `</div>`;
+            }
+
+            /** 调用 DeepSeek API 生成面包配方 */
+            async function fetchRecipeFromDeepSeek(query) {
+                const apiKey = getDeepSeekApiKey();
+                if (!apiKey) return null;
+
+                const systemPrompt =
+                    `你是一个专业的面包烘焙大师。用户会给你一个面包名称，请返回该面包的完整配方。\n` +
+                    `请严格按照以下JSON格式回复（不要包含markdown代码块标记，只输出纯JSON）：\n` +
+                    `{\n` +
+                    `  "name": "面包中文名称",\n` +
+                    `  "emoji": "对应emoji（如🍞🥐🥖🍩🥯等）",\n` +
+                    `  "category": "分类（如：主食面包、酥皮面包、欧式面包、甜面包、油炸面包、日式面包、软欧包等）",\n` +
+                    `  "ingredients": [\n` +
+                    `    {"name": "食材名称（含必要说明如软化/过筛等）", "amount": "精确克重或数量（如300g、1个、适量等）"}\n` +
+                    `  ],\n` +
+                    `  "steps": ["详细制作步骤1", "步骤2", ...],\n` +
+                    `  "ovenTemp": "烘烤温度（如：上下火 180℃）",\n` +
+                    `  "bakeTime": "烘烤时长（如：约 25 分钟）",\n` +
+                    `  "fermentation": "发酵时长说明（如：一发约 60 分钟 / 二发约 40 分钟）",\n` +
+                    `  "tips": "1-2条实用的烘焙小窍门"\n` +
+                    `}\n\n` +
+                    `要求：\n` +
+                    `1. 食材克重必须精确，基于标准家庭烘焙配方（以一份/一个450g吐司模具为基准）\n` +
+                    `2. 步骤要详细、可操作，每步30-60字，共6-10步\n` +
+                    `3. 温度和时长要合理专业\n` +
+                    `4. 全部使用中文回复`;
+
+                const userMessage = `请给我「${query}」的完整面包配方。`;
+
+                try {
+                    const response = await fetch(DEEPSEEK_API_URL, {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json",
+                            "Authorization": "Bearer " + apiKey,
+                        },
+                        body: JSON.stringify({
+                            model: "deepseek-chat",
+                            messages: [
+                                { role: "system", content: systemPrompt },
+                                { role: "user", content: userMessage },
+                            ],
+                            temperature: 0.7,
+                            max_tokens: 2048,
+                        }),
+                    });
+
+                    if (!response.ok) {
+                        const errData = await response.json().catch(() => ({}));
+                        throw new Error(errData.error ? errData.error.message : ("HTTP " + response.status));
+                    }
+
+                    const data = await response.json();
+                    const content = data.choices && data.choices[0] && data.choices[0].message
+                        ? data.choices[0].message.content
+                        : "";
+                    if (!content) throw new Error("API 返回为空");
+
+                    // 解析JSON（尝试处理markdown代码块）
+                    let jsonStr = content.trim();
+                    // 移除可能的markdown代码块标记
+                    jsonStr = jsonStr.replace(/^```json?\s*/i, "").replace(/\s*```$/i, "");
+                    const recipe = JSON.parse(jsonStr);
+
+                    // 校验必要字段
+                    if (!recipe.name || !recipe.ingredients || !recipe.steps) {
+                        throw new Error("AI 返回的配方数据不完整");
+                    }
+
+                    // 标准化字段
+                    return {
+                        name: recipe.name || query,
+                        emoji: recipe.emoji || "🍞",
+                        category: recipe.category || "自定义面包",
+                        keywords: [recipe.name, query],
+                        ingredients: recipe.ingredients || [],
+                        steps: recipe.steps || [],
+                        ovenTemp: recipe.ovenTemp || "请参考步骤中的说明",
+                        bakeTime: recipe.bakeTime || "请参考步骤中的说明",
+                        fermentation: recipe.fermentation || "请参考步骤中的说明",
+                        tips: recipe.tips || "",
+                        fromAI: true,
+                    };
+                } catch (e) {
+                    console.warn("DeepSeek API 调用失败：", e.message);
+                    throw e;
+                }
+            }
+
+            /** 清空搜索结果，恢复初始状态 */
+            function clearSearchResults() {
+                searchResultsArea.innerHTML =
+                    `<div class="search-initial-hint">` +
+                    `<span class="hint-emoji">📖</span>` +
+                    `<p class="hint-text">` +
+                    `输入面包名称或点击上方标签<br>` +
+                    `即可查看完整配方、食材克重与详细步骤` +
+                    `</p>` +
+                    (getDeepSeekApiKey()
+                        ? `<p style="font-size:12px;color:#6B5CE0;margin-top:6px;">🤖 DeepSeek AI 已就绪，支持搜索任意面包种类</p>`
+                        : `<p style="font-size:12px;color:#C9A96E;margin-top:6px;">💡 前往「👤 资料」配置 DeepSeek API Key，解锁无限面包种类搜索</p>`) +
+                    `</div>`;
+                if (searchInitialHint) searchInitialHint.style.display = "block";
+            }
+
+            /** 执行搜索 — DeepSeek优先，内置库兜底 */
+            async function doSearch(keyword) {
+                const query = (keyword || searchInput.value).trim();
+                if (!query) return;
+
+                // 高亮匹配的快速标签
+                const tags = searchQuickTags.querySelectorAll(".search-quick-tag");
+                const qLower = query.toLowerCase();
+                tags.forEach(function (tag) {
+                    const kw = (tag.getAttribute("data-keyword") || "").toLowerCase();
+                    if (kw.includes(qLower) || qLower.includes(kw)) {
+                        tag.classList.add("active");
+                    } else {
+                        tag.classList.remove("active");
+                    }
+                });
+
+                // 先尝试内置库（即时显示）
+                const localResults = searchBreadRecipes(query);
+                if (localResults.length > 0) {
+                    renderSearchResults(localResults);
+                    return;
+                }
+
+                // 内置库没有匹配，尝试 DeepSeek API
+                const apiKey = getDeepSeekApiKey();
+                if (!apiKey) {
+                    // 无API Key，显示无结果并提示配置
+                    searchResultsArea.innerHTML =
+                        `<div class="search-no-result">` +
+                        `<span class="no-result-emoji">🔍</span>` +
+                        `<p class="no-result-text">没有找到「${escapeHTML(query)}」的匹配配方</p>` +
+                        `<p class="no-result-hint">💡 提示：前往「👤 资料」配置 DeepSeek API Key，即可通过 AI 智能生成任意面包配方！<br>内置库支持：吐司、牛角包、软欧包、甜甜圈、餐包、贝果、肉桂卷、菠萝包</p>` +
+                        `</div>`;
+                    if (searchInitialHint) searchInitialHint.style.display = "none";
+                    return;
+                }
+
+                // 调用 DeepSeek API
+                showSearchLoading(query);
+                try {
+                    const recipe = await fetchRecipeFromDeepSeek(query);
+                    if (recipe) {
+                        renderSearchResults([recipe]);
+                    }
+                } catch (e) {
+                    showSearchError(query,
+                        "API 请求失败：" + (e.message || "未知错误") + "。" +
+                        "请检查：① API Key 是否正确 ② 网络连接 ③ DeepSeek 账户余额。" +
+                        "你也可以在「👤 资料」中清空 API Key 使用内置配方库。"
+                    );
+                }
+            }
+
+            // 搜索按钮点击
+            btnSearch.addEventListener("click", function () {
+                const query = searchInput.value;
+                if (!query || !query.trim()) {
+                    alert("🔍 请输入面包名称进行搜索哦～");
+                    searchInput.focus();
+                    return;
+                }
+                doSearch(query);
+            });
+
+            // 输入框回车搜索
+            searchInput.addEventListener("keydown", function (e) {
+                if (e.key === "Enter") {
+                    const query = searchInput.value;
+                    if (!query || !query.trim()) {
+                        alert("🔍 请输入面包名称进行搜索哦～");
+                        return;
+                    }
+                    doSearch(query);
+                }
+            });
+
+            // 输入框内容变化时，如果清空了则恢复初始状态
+            searchInput.addEventListener("input", function () {
+                if (!searchInput.value.trim()) {
+                    clearSearchResults();
+                    const tags = searchQuickTags.querySelectorAll(".search-quick-tag");
+                    tags.forEach(function (t) { t.classList.remove("active"); });
+                }
+            });
+
+            // 快速标签点击
+            searchQuickTags.addEventListener("click", function (e) {
+                const tag = e.target.closest(".search-quick-tag");
+                if (!tag) return;
+                const keyword = tag.getAttribute("data-keyword");
+                if (keyword) {
+                    searchInput.value = keyword;
+                    doSearch(keyword);
+                }
+            });
+
+            /* ==========================================================
+               6. 面包作品展 — 拍照/相册上传，含日期天气感想记录
+               ========================================================== */
+            const PHOTO_STORAGE = "bakery_photo_gallery";
+            const MAX_PHOTOS = 30;
+            const MAX_IMAGE_WIDTH = 800;
+
+            const btnCameraUpload     = document.getElementById("btnCameraUpload");
+            const btnAlbumUpload      = document.getElementById("btnAlbumUpload");
+            const cameraFileInput     = document.getElementById("cameraFileInput");
+            const albumFileInput      = document.getElementById("albumFileInput");
+            const photoGrid           = document.getElementById("photoGrid");
+            const photoLightbox       = document.getElementById("photoLightbox");
+            const lightboxImg         = document.getElementById("lightboxImg");
+            const lightboxCloseBtn    = document.getElementById("lightboxClose");
+
+            // 照片详情弹窗元素
+            const photoDetailOverlay  = document.getElementById("photoDetailOverlay");
+            const photoDetailTitle    = document.getElementById("photoDetailTitle");
+            const photoDetailId       = document.getElementById("photoDetailId");
+            const photoDetailPreview  = document.getElementById("photoDetailPreview");
+            const photoDetailDate     = document.getElementById("photoDetailDate");
+            const photoDetailWeather  = document.getElementById("photoDetailWeather");
+            const photoDetailThoughts = document.getElementById("photoDetailThoughts");
+            const weatherQuickSelect  = document.getElementById("weatherQuickSelect");
+            const btnSavePhotoDetail  = document.getElementById("btnSavePhotoDetail");
+            const btnCancelPhotoDetail = document.getElementById("btnCancelPhotoDetail");
+
+            /** 当前待保存的压缩后图片 dataUrl（上传流程中暂存） */
+            var pendingPhotoDataUrl = null;
+
+            function loadPhotos() {
+                try {
+                    var raw = localStorage.getItem(getStorageKey(PHOTO_STORAGE));
+                    return raw ? JSON.parse(raw) : [];
+                } catch (e) { return []; }
+            }
+
+            function savePhotos(photos) {
+                try {
+                    localStorage.setItem(getStorageKey(PHOTO_STORAGE), JSON.stringify(photos));
+                } catch (e) {
+                    alert("⚠️ 存储空间不足，请删除部分旧照片后再试。");
+                }
+            }
+
+            /** 使用 Canvas 压缩图片至合理尺寸 */
+            function compressImage(file) {
+                return new Promise(function (resolve, reject) {
+                    var reader = new FileReader();
+                    reader.onload = function (e) {
+                        var img = new Image();
+                        img.onload = function () {
+                            var width = img.width;
+                            var height = img.height;
+                            if (width <= MAX_IMAGE_WIDTH && height <= MAX_IMAGE_WIDTH) {
+                                resolve(e.target.result);
+                                return;
+                            }
+                            var ratio = Math.min(MAX_IMAGE_WIDTH / width, MAX_IMAGE_WIDTH / height);
+                            var newWidth = Math.round(width * ratio);
+                            var newHeight = Math.round(height * ratio);
+                            var canvas = document.createElement("canvas");
+                            canvas.width = newWidth;
+                            canvas.height = newHeight;
+                            var ctx = canvas.getContext("2d");
+                            ctx.drawImage(img, 0, 0, newWidth, newHeight);
+                            resolve(canvas.toDataURL("image/jpeg", 0.85));
+                        };
+                        img.onerror = function () { reject(new Error("图片加载失败")); };
+                        img.src = e.target.result;
+                    };
+                    reader.onerror = function () { reject(new Error("文件读取失败")); };
+                    reader.readAsDataURL(file);
+                });
+            }
+
+            /** 打开照片详情编辑弹窗（上传或编辑） */
+            function openPhotoDetailForm(opts) {
+                // opts: { dataUrl, photo (existing, optional) }
+                var isEdit = !!(opts.photo);
+                photoDetailTitle.textContent = isEdit ? "✏️ 编辑作品记录" : "📝 记录面包作品";
+                photoDetailId.value = isEdit ? opts.photo.id : "";
+
+                // 预览图
+                var previewUrl = isEdit ? opts.photo.dataUrl : opts.dataUrl;
+                photoDetailPreview.src = previewUrl;
+                pendingPhotoDataUrl = isEdit ? null : opts.dataUrl;
+
+                // 填充已有数据
+                if (isEdit) {
+                    photoDetailDate.value = opts.photo.bakeDate || "";
+                    photoDetailWeather.value = opts.photo.weather || "";
+                    photoDetailThoughts.value = opts.photo.thoughts || "";
+                    highlightWeatherTag(opts.photo.weather || "");
+                } else {
+                    // 默认当天日期
+                    photoDetailDate.value = new Date().toISOString().split("T")[0];
+                    photoDetailWeather.value = "";
+                    photoDetailThoughts.value = "";
+                    highlightWeatherTag("");
+                }
+
+                photoDetailOverlay.classList.add("active");
+            }
+
+            function closePhotoDetailForm() {
+                photoDetailOverlay.classList.remove("active");
+                pendingPhotoDataUrl = null;
+                photoDetailPreview.src = "";
+            }
+
+            /** 高亮匹配的天气快速选择标签 */
+            function highlightWeatherTag(weatherText) {
+                var tags = weatherQuickSelect.querySelectorAll(".weather-tag");
+                var found = false;
+                tags.forEach(function (t) {
+                    if (weatherText && t.getAttribute("data-weather") === weatherText) {
+                        t.classList.add("selected");
+                        found = true;
+                    } else {
+                        t.classList.remove("selected");
+                    }
+                });
+                // 如果没有匹配到预设，同步自定义输入框的值且不高亮任何按钮
+                if (!found && weatherText) {
+                    photoDetailWeather.value = weatherText;
+                }
+            }
+
+            /** 收集表单数据并保存照片 */
+            function savePhotoDetail() {
+                var photoId = photoDetailId.value;
+                var bakeDate = photoDetailDate.value;
+                var weather = photoDetailWeather.value.trim();
+                var thoughts = photoDetailThoughts.value.trim();
+
+                var photos = loadPhotos();
+
+                if (photoId) {
+                    // 编辑模式：更新已有照片
+                    var found = false;
+                    for (var i = 0; i < photos.length; i++) {
+                        if (photos[i].id === parseInt(photoId, 10)) {
+                            photos[i].bakeDate = bakeDate;
+                            photos[i].weather = weather;
+                            photos[i].thoughts = thoughts;
+                            found = true;
+                            break;
+                        }
+                    }
+                    if (!found) { alert("⚠️ 未找到该作品记录"); return; }
+                } else {
+                    // 新增模式
+                    if (!pendingPhotoDataUrl) { alert("⚠️ 照片数据丢失，请重新上传"); return; }
+                    if (photos.length >= MAX_PHOTOS) {
+                        alert("⚠️ 最多保存 " + MAX_PHOTOS + " 张照片，请删除部分旧照片后再上传。");
+                        return;
+                    }
+                    photos.unshift({
+                        id: Date.now(),
+                        dataUrl: pendingPhotoDataUrl,
+                        bakeDate: bakeDate,
+                        weather: weather,
+                        thoughts: thoughts,
+                        uploadTime: new Date().toLocaleString("zh-CN"),
+                    });
+                }
+
+                savePhotos(photos);
+                closePhotoDetailForm();
+                renderPhotoGrid();
+            }
+
+            /** 上传入口：压缩后弹出详情表单 */
+            async function addPhoto(file) {
+                if (!file || !file.type.startsWith("image/")) {
+                    alert("⚠️ 请选择图片文件");
+                    return;
+                }
+                var photos = loadPhotos();
+                if (photos.length >= MAX_PHOTOS) {
+                    alert("⚠️ 最多保存 " + MAX_PHOTOS + " 张照片，请删除部分旧照片后再上传。");
+                    return;
+                }
+                try {
+                    var dataUrl = await compressImage(file);
+                    openPhotoDetailForm({ dataUrl: dataUrl });
+                } catch (err) {
+                    alert("⚠️ 照片处理失败，请重试");
+                }
+            }
+
+            /** 编辑已有照片的详情 */
+            function editPhotoDetail(photoId) {
+                var photos = loadPhotos();
+                for (var i = 0; i < photos.length; i++) {
+                    if (photos[i].id === photoId) {
+                        openPhotoDetailForm({ photo: photos[i] });
+                        return;
+                    }
+                }
+                alert("⚠️ 未找到该作品记录");
+            }
+
+            function deletePhoto(photoId) {
+                if (!confirm("确定要删除这张面包作品照吗？")) return;
+                var photos = loadPhotos();
+                photos = photos.filter(function (p) { return p.id !== photoId; });
+                savePhotos(photos);
+                renderPhotoGrid();
+            }
+
+            function openLightbox(dataUrl) {
+                lightboxImg.src = dataUrl;
+                photoLightbox.classList.add("active");
+                document.body.style.overflow = "hidden";
+            }
+
+            function closeLightbox() {
+                photoLightbox.classList.remove("active");
+                document.body.style.overflow = "";
+                lightboxImg.src = "";
+            }
+
+            function renderPhotoGrid() {
+                var photos = loadPhotos();
+                photoGrid.innerHTML = "";
+                if (photos.length === 0) {
+                    photoGrid.innerHTML =
+                        `<div class="photo-empty">` +
+                        `<span class="empty-icon">📸</span>` +
+                        `<p class="empty-text">还没有面包作品照<br>点击上方按钮拍照或从相册上传吧～</p>` +
+                        `</div>`;
+                    return;
+                }
+                for (var i = 0; i < photos.length; i++) {
+                    var photo = photos[i];
+                    var card = document.createElement("div");
+                    card.classList.add("photo-card");
+
+                    // 构建详情 HTML
+                    var detailRows = "";
+                    if (photo.weather) {
+                        detailRows += `<div class="detail-row"><span>🌤️</span><span>${escapeHTML(photo.weather)}</span></div>`;
+                    }
+                    if (photo.bakeDate) {
+                        detailRows += `<div class="detail-row"><span>📅</span><span>${escapeHTML(photo.bakeDate)}</span></div>`;
+                    }
+                    var thoughtsHtml = "";
+                    if (photo.thoughts) {
+                        thoughtsHtml = `<div class="detail-thoughts">💭 ${escapeHTML(photo.thoughts)}</div>`;
+                    }
+
+                    card.innerHTML =
+                        `<div class="photo-img-wrap">` +
+                        `<img src="${photo.dataUrl}" alt="面包作品" loading="lazy">` +
+                        `</div>` +
+                        (detailRows || thoughtsHtml
+                            ? `<div class="photo-detail-text">${detailRows}${thoughtsHtml}</div>`
+                            : ``) +
+                        `<div class="photo-actions-row">` +
+                        `<button class="btn-photo-edit" data-photo-id="${photo.id}" title="编辑信息">✎</button>` +
+                        `<button class="btn-photo-delete" data-photo-id="${photo.id}" title="删除此照片">✕</button>` +
+                        `</div>`;
+
+                    // 点击图片查看大图
+                    (function (url) {
+                        card.querySelector(".photo-img-wrap").addEventListener("click", function () {
+                            openLightbox(url);
+                        });
+                    })(photo.dataUrl);
+
+                    // 编辑按钮
+                    (function (pid) {
+                        card.querySelector(".btn-photo-edit").addEventListener("click", function (e) {
+                            e.stopPropagation();
+                            editPhotoDetail(pid);
+                        });
+                    })(photo.id);
+
+                    // 删除按钮
+                    (function (pid) {
+                        card.querySelector(".btn-photo-delete").addEventListener("click", function (e) {
+                            e.stopPropagation();
+                            deletePhoto(pid);
+                        });
+                    })(photo.id);
+
+                    photoGrid.appendChild(card);
+                }
+            }
+
+            // ===== 事件绑定 =====
+
+            // 拍照上传
+            btnCameraUpload.addEventListener("click", function () {
+                cameraFileInput.click();
+            });
+            cameraFileInput.addEventListener("change", function () {
+                if (cameraFileInput.files && cameraFileInput.files[0]) {
+                    addPhoto(cameraFileInput.files[0]);
+                    cameraFileInput.value = "";
+                }
+            });
+
+            // 相册上传
+            btnAlbumUpload.addEventListener("click", function () {
+                albumFileInput.click();
+            });
+            albumFileInput.addEventListener("change", function () {
+                if (albumFileInput.files && albumFileInput.files[0]) {
+                    addPhoto(albumFileInput.files[0]);
+                    albumFileInput.value = "";
+                }
+            });
+
+            // 灯箱关闭
+            lightboxCloseBtn.addEventListener("click", function (e) {
+                e.stopPropagation();
+                closeLightbox();
+            });
+            photoLightbox.addEventListener("click", function (e) {
+                if (e.target === photoLightbox) closeLightbox();
+            });
+            document.addEventListener("keydown", function (e) {
+                if (e.key === "Escape") {
+                    if (photoLightbox.classList.contains("active")) closeLightbox();
+                    if (photoDetailOverlay.classList.contains("active")) closePhotoDetailForm();
+                }
+            });
+
+            // 照片详情弹窗事件
+            btnSavePhotoDetail.addEventListener("click", savePhotoDetail);
+            btnCancelPhotoDetail.addEventListener("click", closePhotoDetailForm);
+            photoDetailOverlay.addEventListener("click", function (e) {
+                if (e.target === photoDetailOverlay) closePhotoDetailForm();
+            });
+
+            // 天气快速选择
+            weatherQuickSelect.addEventListener("click", function (e) {
+                var tag = e.target.closest(".weather-tag");
+                if (!tag) return;
+                var weatherVal = tag.getAttribute("data-weather");
+                photoDetailWeather.value = weatherVal;
+                highlightWeatherTag(weatherVal);
+            });
+
+            // 自定义天气输入时清除高亮
+            photoDetailWeather.addEventListener("input", function () {
+                var tags = weatherQuickSelect.querySelectorAll(".weather-tag");
+                tags.forEach(function (t) { t.classList.remove("selected"); });
+            });
+
+            // 初始化照片网格
+            renderPhotoGrid();
+
+            /* ==========================================================
+               7. 互动彩蛋
+               ========================================================== */
+            const easterEggBread = document.getElementById("easter-egg-bread");
+            const modalOverlay   = document.getElementById("modalOverlay");
+            const modalText      = document.getElementById("modalText");
+            const btnCloseModal  = document.getElementById("btnCloseModal");
+
+            const WARM_MESSAGES = [
+                "刚出炉的面包最好吃，刚努力的你最可爱 💛",
+                "生活就像发酵，需要一点耐心，然后慢慢膨胀成美好的样子 🍞",
+                "揉面的过程很累，但面包的香甜会告诉你：一切都值得 ✨",
+                "愿你像面包一样，外壳坚硬、内心柔软 🥖",
+                "烘焙是一场无法撤回的实验，但每一次都独一无二 🌾",
+                "面粉 + 水 + 时间 = 魔法。你 + 努力 + 坚持 = 奇迹 🌟",
+                "世间美好，不过刚出炉的面包和一颗热爱生活的心 💕",
+                "把烦恼揉进面团，让它们在烤箱里蒸发掉吧～ ☁️",
+                "每一个面包都有自己的节奏，就像你也有自己的时区 ⏰",
+                "小麦用一生走到餐桌，你用双手把它变成幸福 🌿",
+            ];
+
+            function getRandomMessage() {
+                return WARM_MESSAGES[Math.floor(Math.random() * WARM_MESSAGES.length)];
+            }
+
+            easterEggBread.addEventListener("click", function () {
+                modalText.textContent = getRandomMessage();
+                modalOverlay.classList.add("active");
+            });
+            btnCloseModal.addEventListener("click", function () {
+                modalOverlay.classList.remove("active");
+            });
+            modalOverlay.addEventListener("click", function (e) {
+                if (e.target === modalOverlay) modalOverlay.classList.remove("active");
+            });
+
+            /* ==========================================================
+               8. 重置全部数据
+               ========================================================== */
+            document.getElementById("btn-reset-all").addEventListener("click", function () {
+                const confirmed = confirm(
+                    "⚠️ 确定要重置全部数据吗？\n\n此操作将清空：\n• 计算器历史记录\n• 所有用户自定义菜谱\n• 计时器数据\n\n预设食谱不受影响。此操作不可恢复！"
+                );
+                if (!confirmed) return;
+                clearAllHistory();
+                saveUserRecipes([]);
+                renderAllRecipes();
+                for (let i = 1; i <= 3; i++) resetTimer(i);
+                restoreDefaultIngredients();
+                alert("✅ 所有数据已重置完毕。");
+            });
+
+            /* ==========================================================
+               9. 页面卸载前清理
+               ========================================================== */
+            window.addEventListener("beforeunload", function () {
+                for (let i = 1; i <= 3; i++) {
+                    if (timerStates[i].intervalId !== null) {
+                        clearInterval(timerStates[i].intervalId);
+                        timerStates[i].intervalId = null;
+                    }
+                }
+            });
+
+            console.log("🍞 面包食堂已就绪！祝烘焙愉快～");
+
+        })();
+    </script>
+</body>
+</html>
